@@ -5,6 +5,7 @@
 import re
 from datetime import date
 
+import altair as alt
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -42,6 +43,61 @@ def _surum(v: str) -> tuple:
 
 # Streamlit 1.46+ 'width="stretch"' kullanır; eski sürümler '**GENIS'
 GENIS = {"width": "stretch"} if _surum(st.__version__) >= (1, 46) else {"use_container_width": True}
+
+
+def tarih(s) -> str:
+    """'2024-07-01' → '01.07.2024'"""
+    try:
+        return pd.Timestamp(s).strftime("%d.%m.%Y")
+    except (ValueError, TypeError):
+        return str(s)
+
+
+def tr_tablo(df: pd.DataFrame, basamak: dict | None = None, varsayilan: int = 3):
+    """Tabloyu Türk sayı biçimiyle gösterir (0,875 · 56.560). Görünen metin biçimlenir,
+    sütuna tıklayınca sıralama yine gerçek sayılarla yapılır."""
+    s = df.style
+    ondalikli = [c for c in df.columns if pd.api.types.is_float_dtype(df[c])]
+    tamsayi = [c for c in df.columns if pd.api.types.is_integer_dtype(df[c])]
+    if ondalikli:
+        s = s.format(precision=varsayilan, decimal=",", thousands=".", na_rep="", subset=ondalikli)
+    if tamsayi:
+        s = s.format(thousands=".", subset=tamsayi)
+    for c, b in (basamak or {}).items():
+        if c in df.columns:
+            s = s.format(precision=b, decimal=",", thousands=".", na_rep="", subset=[c])
+    return s
+
+
+def tablo_yuksekligi(n: int) -> int:
+    """Kaydırma çubuğu çıkmadan n satırı gösteren yükseklik."""
+    return 35 * (n + 1) + 3
+
+
+# ----------------------------------------------------------------------
+# Grafikler (Altair): sıra korunur, eksen sıfırdan başlar, sayılar Türk biçiminde
+TR_SAYI = {"number": {"decimal": ",", "thousands": ".", "grouping": [3], "currency": ["", ""]}}
+
+
+def grafik_goster(c, yukseklik: int):
+    c = (c.properties(height=yukseklik)
+         .configure(locale=TR_SAYI)
+         .configure_axis(labelLimit=320, labelFontSize=12, titleFontSize=12, titleFontWeight="normal")
+         .configure_legend(labelLimit=320, orient="bottom", title=None, labelFontSize=12))
+    st.altair_chart(c, **GENIS)
+
+
+def cubuk_grafik(veri: pd.Series, renk: str, eksen: str, bicim: str = ".3f", yukseklik: int = 260):
+    """Yatay çubuk grafik; çubuklar serideki sırayla, yukarıdan aşağı dizilir."""
+    df = pd.DataFrame({"ad": list(veri.index), "deger": veri.to_numpy(float)})
+    c = alt.Chart(df).mark_bar(color=renk, cornerRadiusEnd=3).encode(
+        y=alt.Y("ad:N", sort=list(df.ad), title=None),
+        x=alt.X("deger:Q", title=eksen, scale=alt.Scale(zero=True)),
+        tooltip=[alt.Tooltip("ad:N", title="Ölçüt"), alt.Tooltip("deger:Q", title=eksen, format=bicim)],
+    )
+    etiket = c.mark_text(align="left", dx=4, fontSize=12, color="#14213D").encode(
+        text=alt.Text("deger:Q", format=bicim))
+    grafik_goster(c + etiket, yukseklik)
 
 
 # ======================================================================
@@ -89,7 +145,7 @@ def efor_egrisi(env_key: tuple, w_key: tuple) -> pd.DataFrame:
     eforlar = [0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20]
     rows = {}
     for ad, kol in K.STRATEJILER.items():
-        rows[ad] = [K.kapsama(st_, kol, e / 100)[0] for e in eforlar]
+        rows[ad] = K.kapsama_egrisi(st_, kol, [e / 100 for e in eforlar]).kapsama.to_numpy()
     df = pd.DataFrame(rows, index=eforlar)
     df.index.name = "Efor (%)"
     return df
@@ -142,6 +198,9 @@ with st.sidebar:
          "AHP ağırlıkları", "Duyarlılık analizi", "Yöntem karşılaştırması", "Hakkında"],
         label_visibility="collapsed",
     )
+    # Sayfa değişti mi? (Streamlit kaydırma konumunu korur; dosyanın sonunda en üste kaydırılır)
+    SAYFA_DEGISTI = st.session_state.get("_son_sayfa", sayfa) != sayfa
+    st.session_state._son_sayfa = sayfa
     st.divider()
     ay = st.selectbox("Anlık görüntü (ayın 1'i)", AYLAR, index=len(AYLAR) - 1, format_func=ay_etiketi)
     with st.expander("Aylık yama kapasitesi", expanded=False):
@@ -176,9 +235,9 @@ def karar_tablosu(df: pd.DataFrame, geriye_donuk: bool) -> pd.DataFrame:
         "CVE": df.cve_id,
         "Varlık": df.varlik,
         "Karar": df.karar,
-        "KDS puanı": df.skor.round(4),
+        "KDS puanı": df.skor,
         "İstismar olasılığı": df.ml_olasilik,
-        "Olasılık yüzdeliği": (100 * df.olasilik_yuzdelik).round(2),
+        "Olasılık yüzdeliği": df.olasilik_yuzdelik,  # 0–1; arayüzde yüzde olarak gösterilir
         "CVSS": df.cvss_skor,
         "EPSS": df.epss_skor,
         "Kritiklik": df.kritiklik,
@@ -190,10 +249,16 @@ def karar_tablosu(df: pd.DataFrame, geriye_donuk: bool) -> pd.DataFrame:
     return t.sort_values("Sıra")
 
 
+KARAR_BASAMAK = {"KDS puanı": 4, "İstismar olasılığı": 5, "Olasılık yüzdeliği": 4, "CVSS": 1, "EPSS": 5}
+
+
+def karar_tablosu_goster(df: pd.DataFrame, geriye_donuk: bool, **k):
+    st.dataframe(tr_tablo(karar_tablosu(df, geriye_donuk), KARAR_BASAMAK), hide_index=True, **GENIS,
+                 column_config=TABLO_AYAR, **k)
+
+
 TABLO_AYAR = {
-    "İstismar olasılığı": st.column_config.NumberColumn(format="%.5f"),
-    "Olasılık yüzdeliği": st.column_config.ProgressColumn(min_value=0, max_value=100, format="%.1f"),
-    "EPSS": st.column_config.NumberColumn(format="%.5f"),
+    "Olasılık yüzdeliği": st.column_config.ProgressColumn(min_value=0, max_value=1, format="percent"),
 }
 
 # ======================================================================
@@ -221,15 +286,24 @@ if sayfa == "Genel bakış":
             st.metric(f"SSVC: {K.SSVC[k]}", f"{int(say.get(k, 0)):,}".replace(",", "."), label_visibility="visible")
 
     st.subheader("Bu ay en acil 15 iş öğesi")
-    st.dataframe(karar_tablosu(IO_AY.nsmallest(15, "sira"), False), hide_index=True, **GENIS,
-                 column_config=TABLO_AYAR)
+    karar_tablosu_goster(IO_AY.nsmallest(15, "sira"), False, height=tablo_yuksekligi(15))
 
     st.subheader("Varlıklara göre acil iş öğeleri")
     acil = IO_AY[IO_AY.karar.isin(["Hemen yamala", "Bu hafta"])]
-    pivot = acil.pivot_table(index="varlik", columns="karar", values="cve_id", aggfunc="count", fill_value=0)
-    pivot = pivot.reindex(columns=[k for k in ["Hemen yamala", "Bu hafta"] if k in pivot.columns])
-    if not pivot.empty:
-        st.bar_chart(pivot, horizontal=True, color=[KARAR_RENK[k] for k in pivot.columns], height=420)
+    if not acil.empty:
+        sayim = acil.groupby(["varlik", "karar"]).size().rename("adet").reset_index()
+        sira = sayim.groupby("varlik").adet.sum().sort_values(ascending=False).index.tolist()
+        sayim["yigin"] = sayim.karar.map({"Hemen yamala": 0, "Bu hafta": 1})
+        c = alt.Chart(sayim).mark_bar().encode(
+            y=alt.Y("varlik:N", sort=sira, title=None),
+            x=alt.X("adet:Q", title="İş öğesi sayısı", axis=alt.Axis(format=",d")),
+            color=alt.Color("karar:N", scale=alt.Scale(domain=["Hemen yamala", "Bu hafta"],
+                                                       range=[KARAR_RENK["Hemen yamala"], KARAR_RENK["Bu hafta"]])),
+            order=alt.Order("yigin:Q"),
+            tooltip=[alt.Tooltip("varlik:N", title="Varlık"), alt.Tooltip("karar:N", title="Karar"),
+                     alt.Tooltip("adet:Q", title="İş öğesi", format=",d")],
+        )
+        grafik_goster(c, 36 * len(sira) + 40)
 
     with st.expander("Geriye dönük doğrulama: bu ay sonradan istismar edilen açıklar hangi kararı almıştı?"):
         st.caption("Etiket: CVE, anlık görüntüden sonraki 30 gün içinde CISA KEV kataloğuna eklendi mi? "
@@ -238,15 +312,16 @@ if sayfa == "Genel bakış":
         if pos.empty:
             st.info("Bu ay envanterle eşleşen istismar yok.")
         else:
-            st.dataframe(karar_tablosu(pos, True), hide_index=True, **GENIS, column_config=TABLO_AYAR)
+            karar_tablosu_goster(pos, True)
 
 # ----------------------------------------------------------------------
 elif sayfa == "Karar listesi":
     st.title("Karar listesi")
     st.caption(f"{ay_etiketi(ay)} · {tam(len(IO_AY))} iş öğesi · puan ay içinde sıralanır, kapasiteye göre karara çevrilir.")
     c1, c2, c3 = st.columns([2, 3, 2])
-    kararlar = c1.multiselect("Karar", K.KARARLAR, default=["Hemen yamala", "Bu hafta"])
-    varliklar = c2.multiselect("Varlık", sorted(IO_AY.varlik.unique()))
+    kararlar = c1.multiselect("Karar", K.KARARLAR, default=["Hemen yamala", "Bu hafta"],
+                              placeholder="Tüm kararlar")
+    varliklar = c2.multiselect("Varlık", sorted(IO_AY.varlik.unique()), placeholder="Tüm varlıklar")
     arama = c3.text_input("CVE ara", placeholder="ör. CVE-2024-40766")
     geriye = st.toggle("Geriye dönük doğrulama sütununu göster (30 gün içinde KEV'e girdi mi?)", value=False)
 
@@ -260,10 +335,12 @@ elif sayfa == "Karar listesi":
     tablo = karar_tablosu(f, geriye)
     st.write(f"**{tam(len(tablo))}** satır")
     GOSTER = 3000
-    st.dataframe(tablo.head(GOSTER), hide_index=True, **GENIS, height=560, column_config=TABLO_AYAR)
+    st.dataframe(tr_tablo(tablo.head(GOSTER), KARAR_BASAMAK), hide_index=True, **GENIS, height=560,
+                 column_config=TABLO_AYAR)
     if len(tablo) > GOSTER:
         st.caption(f"İlk {GOSTER} satır gösteriliyor; tamamı için CSV indirin.")
-    st.download_button("CSV olarak indir", tablo.to_csv(index=False).encode("utf-8-sig"),
+    # Türkçe Excel'in doğru açması için ';' ayırıcı ve ondalık virgül
+    st.download_button("CSV olarak indir", tablo.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
                        file_name=f"kararlar_{ay}.csv", mime="text/csv")
 
 # ----------------------------------------------------------------------
@@ -293,13 +370,17 @@ elif sayfa == "Açık detayı":
     st.subheader("Puanın ölçütlere göre ayrışması")
     st.caption("SAW puanı = Σ ağırlık × normalize değer. Normalizasyon o ayın tüm iş öğeleri üzerinden yapılır; "
                "yama maliyeti bir maliyet ölçütüdür, yükseldikçe katkısı azalır.")
-    st.bar_chart(pd.DataFrame({"Katkı": kat.values}, index=kat.index), horizontal=True, color="#E8A33D", height=260)
-    deger = [f"{r.ml_olasilik:.5f} (yüzdelik {100 * r.olasilik_yuzdelik:.2f})",
-             f"{r.teknik_etki:.1f} / 6 (CVSS {r.cvss_skor})", f"{r.kritiklik} / 5", f"{r.aciklik} / 3", f"{r.yama_maliyeti} / 5"]
-    st.dataframe(pd.DataFrame({"Ölçüt": K.KRITERLER, "Ham değer": deger, "Ağırlık": W.round(3),
-                               "Katkı": kat.values.round(4)}), hide_index=True, **GENIS)
+    cubuk_grafik(kat, "#E8A33D", "Puana katkı", ".3f", 230)
+    cvss_metin = ondalik(r.cvss_skor, 1) if pd.notna(r.cvss_skor) else "yok"
+    deger = [f"{ondalik(r.ml_olasilik, 5)} (yüzdelik {ondalik(100 * r.olasilik_yuzdelik, 2)})",
+             f"{ondalik(r.teknik_etki, 1)} / 6 (CVSS {cvss_metin})", f"{r.kritiklik} / 5", f"{r.aciklik} / 3",
+             f"{r.yama_maliyeti} / 5"]
+    st.dataframe(tr_tablo(pd.DataFrame({"Ölçüt": K.KRITERLER, "Ham değer": deger, "Ağırlık": W,
+                                        "Katkı": kat.values}), {"Ağırlık": 3, "Katkı": 4}),
+                 hide_index=True, **GENIS)
+    epss_metin = ondalik(r.epss_skor, 5) if pd.notna(r.epss_skor) else "yok"
     st.markdown(f"**CVSS vektörü:** `{r.cvss_vektor}` · **CWE:** {r.cwe} · **Üretici:** {r.satici} · "
-                f"**EPSS:** {r.epss_skor} · **Yayın:** {r.yayin_tarihi}")
+                f"**EPSS:** {epss_metin} · **Yayın:** {tarih(r.yayin_tarihi)}")
     st.link_button("NVD kaydını aç", f"https://nvd.nist.gov/vuln/detail/{r.cve_id}")
     if r.etiket == 1:
         st.info("Geriye dönük bilgi: bu CVE, anlık görüntüden sonraki 30 gün içinde CISA KEV kataloğuna eklendi.")
@@ -317,7 +398,7 @@ elif sayfa == "Yeni açık değerlendir":
                                help="Örnek: AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H")
         c1, c2, c3 = st.columns(3)
         epss = c1.number_input("EPSS skoru", 0.0, 1.0, 0.01, step=0.001, format="%.5f")
-        yayin = c2.date_input("Yayın tarihi", value=date.fromisoformat(ay))
+        yayin = c2.date_input("Yayın tarihi", value=date.fromisoformat(ay), format="DD.MM.YYYY")
         cwe = c3.text_input("CWE", "CWE-78", help="Birden fazlaysa ';' ile ayırın")
         tum_saticilar = sorted({s for v in K.envanteri_temizle(st.session_state.envanter).saticilar for s in v.split(";") if s})
         c1, c2 = st.columns(2)
@@ -340,8 +421,8 @@ elif sayfa == "Yeni açık değerlendir":
         p = float(m.olasilik(m.ozellik_matrisi(satir))[0])
         yuzdelik = float((ay_cve.ml_olasilik < p).mean() + 0.5 * (ay_cve.ml_olasilik == p).mean())
         c = st.columns(4)
-        c[0].metric("CVSS temel skoru", cv["cvss_skor"])
-        c[1].metric("Teknik etki alt skoru", cv["cvss_etki_alt"])
+        c[0].metric("CVSS temel skoru", ondalik(cv["cvss_skor"], 1))
+        c[1].metric("Teknik etki alt skoru", ondalik(cv["cvss_etki_alt"], 1))
         c[2].metric("Tahmini istismar olasılığı (30 gün)", f"{p:.4f}".replace(".", ","))
         c[3].metric("Ay içindeki yüzdelik", yuzde(100 * yuzdelik, 2))
 
@@ -367,7 +448,8 @@ elif sayfa == "Yeni açık değerlendir":
             for varlik, k, skor, sira, neden in sonuc:
                 c1, c2 = st.columns([1, 3])
                 c1.markdown(karar_rozeti(k), unsafe_allow_html=True)
-                c2.markdown(f"**{varlik}** · {neden}" + (f" · puan {skor} · sıra {sira}" if skor is not None else ""))
+                c2.markdown(f"**{varlik}** · {neden}" +
+                            (f" · puan {ondalik(skor, 4)} · sıra {sira}" if skor is not None else ""))
         st.caption("Not: EPSS yüzdeliği, seçilen aydaki EPSS dağılımından yaklaşık olarak hesaplanır.")
 
 # ----------------------------------------------------------------------
@@ -409,20 +491,27 @@ elif sayfa == "Varlık envanteri":
                                        hemen=("karar", lambda s: (s == "Hemen yamala").sum()),
                                        bu_hafta=("karar", lambda s: (s == "Bu hafta").sum()))
     ozet.columns = ["İş öğesi", "Hemen yamala", "Bu hafta"]
-    st.dataframe(ozet.sort_values("İş öğesi", ascending=False), **GENIS)
+    ozet = ozet.sort_values("İş öğesi", ascending=False).rename_axis("Varlık").reset_index()
+    st.dataframe(tr_tablo(ozet), hide_index=True, **GENIS, height=tablo_yuksekligi(len(ozet)))
 
     st.subheader("Üretici adı bul")
     q = st.text_input("Üretici ara (ör. 'fort', 'apache')", "")
     if q.strip():
         say = (cve[cve.anlik_goruntu == ay].satici.dropna().str.split(";").explode().value_counts())
         bul = say[say.index.str.contains(q.strip().lower(), regex=False)].head(30)
-        st.dataframe(bul.rename("Bu aydaki CVE sayısı").rename_axis("Üretici"), **GENIS)
+        if bul.empty:
+            st.info("Bu ay bu adı içeren bir üretici yok.")
+        else:
+            st.dataframe(tr_tablo(bul.rename("Bu aydaki CVE sayısı").rename_axis("Üretici").reset_index()),
+                         hide_index=True, **GENIS)
 
 # ----------------------------------------------------------------------
 elif sayfa == "AHP ağırlıkları":
     st.title("AHP ile ölçüt ağırlıkları")
     st.markdown("Her ölçüt çiftini Saaty ölçeğiyle karşılaştırın (1: eşit önemli, 3: biraz, 5: belirgin, "
                 "7: çok, 9: kesinlikle daha önemli). Ağırlıklar özvektör yöntemiyle hesaplanır.")
+    st.caption("Kaydırıcıyı **sola** çekmek soldaki ölçütü, **sağa** çekmek sağdaki ölçütü daha önemli yapar. "
+               "Etiket hangi ölçütün kaç kat önemli olduğunu gösterir (ör. “C1 3×”).")
     sol, sag = st.columns([3, 2])
     with sol:
         for i, j in PAIRS:
@@ -439,8 +528,8 @@ elif sayfa == "AHP ağırlıkları":
         st.button("Bildirideki yargılara dön", on_click=ahp_varsayilan)
     with sag:
         st.subheader("Ağırlıklar")
-        st.bar_chart(pd.DataFrame({"Ağırlık": W}, index=[f"{k} {a}" for k, a in zip(K.KISA, K.KRITERLER)]),
-                     horizontal=True, color="#E8A33D", height=280)
+        cubuk_grafik(pd.Series(W, index=[f"{k} {a}" for k, a in zip(K.KISA, K.KRITERLER)]),
+                     "#E8A33D", "Ağırlık", ".3f", 230)
         c = st.columns(3)
         c[0].metric("λmax", f"{LMAX:.3f}".replace(".", ","))
         c[1].metric("CI", f"{CI:.4f}".replace(".", ","))
@@ -450,7 +539,7 @@ elif sayfa == "AHP ağırlıkları":
         else:
             st.error("CR ≥ 0,1: karşılaştırmalar tutarsız. Yargıları gözden geçirin; ağırlıklar yine de uygulanıyor.")
         st.caption("Karşılaştırma matrisi")
-        st.dataframe(pd.DataFrame(A, index=K.KISA, columns=K.KISA).round(3), **GENIS)
+        st.dataframe(tr_tablo(pd.DataFrame(A, index=K.KISA, columns=K.KISA)), **GENIS)
 
 # ----------------------------------------------------------------------
 elif sayfa == "Duyarlılık analizi":
@@ -463,10 +552,11 @@ elif sayfa == "Duyarlılık analizi":
     c1, c2 = st.columns(2)
     c1.metric("En kötü durumda Spearman ρ", f"{ozet['En düşük ρ'].min():.3f}".replace(".", ","))
     c2.metric("En kötü durumda kararı değişen", yuzde(ozet["En yüksek karar değişimi %"].max(), 2))
-    st.bar_chart(ozet[["En yüksek karar değişimi %"]], horizontal=True, color="#6B9BD1", height=260)
-    tablo = d.assign(**{"Ağırlık değişimi": d["Ağırlık değişimi"].map(lambda x: f"{x:+.0%}"),
-                        "Spearman ρ": d["Spearman ρ"].round(3), "Kararı değişen %": d["Kararı değişen %"].round(2)})
-    st.dataframe(tablo, hide_index=True, **GENIS)
+    st.caption("Ölçüt başına, ağırlık değişimleri içinde en çok kararı değiştiren durum:")
+    cubuk_grafik(ozet["En yüksek karar değişimi %"], "#6B9BD1", "Kararı değişen iş öğesi (%)", ".2f", 230)
+    tablo = d.assign(**{"Ağırlık değişimi": d["Ağırlık değişimi"].map(
+        lambda x: ("+" if x > 0 else "−") + f"%{abs(x) * 100:.0f}")})
+    st.dataframe(tr_tablo(tablo, {"Spearman ρ": 3, "Kararı değişen %": 2}), hide_index=True, **GENIS)
     M = IO_AY[K.SUTUNLAR].to_numpy(float)
     st.caption(f"SAW ile TOPSIS sıralamaları arasındaki Spearman ρ: {ondalik(K.spearman(K.saw(M, W), K.topsis(M, W)))}")
 
@@ -484,8 +574,12 @@ elif sayfa == "Duyarlılık analizi":
     st.write(f"Kararı değişen iş öğesi: **{tam(len(degisen))}** ({yuzde(100 * len(degisen) / len(IO_AY), 2)}) · "
              f"Spearman ρ = {ondalik(K.spearman(K.saw(M, W), s2))}")
     if len(degisen):
-        gecis = pd.crosstab(degisen.karar, degisen.yeni_karar)
-        st.dataframe(gecis, **GENIS)
+        st.caption("Kararı değişen iş öğeleri: satır mevcut karar, sütun yeni karar.")
+        gecis = (pd.crosstab(degisen.karar, degisen.yeni_karar)
+                 .reindex(index=K.KARARLAR, columns=K.KARARLAR, fill_value=0)
+                 .rename_axis("Mevcut karar ↓ / Yeni karar →").reset_index())
+        gecis.columns.name = None
+        st.dataframe(tr_tablo(gecis), hide_index=True, **GENIS)
 
 # ----------------------------------------------------------------------
 elif sayfa == "Yöntem karşılaştırması":
@@ -501,28 +595,56 @@ elif sayfa == "Yöntem karşılaştırması":
     efor = st.slider("Efor: her ay yamalanan iş öğesi oranı (%)", 0.5, 20.0, 5.0, step=0.5)
     satir = []
     for ad, kol in K.STRATEJILER.items():
-        k1, k2 = K.kapsama(stv, kol, efor / 100)
-        satir.append((ad, round(k1, 1), round(k2, 1)))
-    tab = pd.DataFrame(satir, columns=["Strateji", "Kapsama %", "Bağlam ağırlıklı kapsama %"]).set_index("Strateji")
-    c1, c2 = st.columns([3, 2])
-    c1.bar_chart(tab, horizontal=True, stack=False, height=320, color=["#6B9BD1", "#E8A33D"])
-    c2.dataframe(tab, **GENIS)
+        k = K.kapsama_egrisi(stv, kol, [efor / 100]).iloc[0]
+        satir.append((ad, k.kapsama, k.baglam))
+    tab = pd.DataFrame(satir, columns=["Strateji", "Kapsama %", "Bağlam ağırlıklı kapsama %"])
+    stratejiler = list(K.STRATEJILER)
+    olculer = ["Kapsama %", "Bağlam ağırlıklı kapsama %"]
+    uzun = tab.melt("Strateji", var_name="Ölçü", value_name="Değer")
+    c1, c2 = st.columns([5, 4])
+    with c1:
+        g = alt.Chart(uzun).encode(
+            y=alt.Y("Strateji:N", sort=stratejiler, title=None),
+            yOffset=alt.YOffset("Ölçü:N", sort=olculer),
+            x=alt.X("Değer:Q", title=f"Yakalanan istismar (%), efor %{ondalik(efor, 1)}",
+                    scale=alt.Scale(domain=[0, 100])),
+            color=alt.Color("Ölçü:N", sort=olculer, scale=alt.Scale(domain=olculer, range=["#6B9BD1", "#E8A33D"])),
+            tooltip=["Strateji:N", "Ölçü:N", alt.Tooltip("Değer:Q", format=".1f")],
+        )
+        grafik_goster(g.mark_bar() + g.mark_text(align="left", dx=3, fontSize=11).encode(
+            text=alt.Text("Değer:Q", format=".1f"), color=alt.value("#14213D")), 340)
+    c2.dataframe(tr_tablo(tab.rename(columns={"Bağlam ağırlıklı kapsama %": "Bağlam ağırlıklı %"}), varsayilan=1),
+                 hide_index=True, **GENIS)
     sh = (stv.epss_skor >= 0.088) & (stv.cvss_skor >= 7)
     s = stv[sh & (stv.etiket == 1)]
     st.caption(f"Shimizu ve Hashimoto kuralı (EPSS ≥ 0,088 ve CVSS ≥ 7): efor {yuzde(100 * sh.mean())}, kapsama "
                f"{yuzde(100 * len(s) / len(pos))}, bağlam ağırlıklı kapsama "
                f"{yuzde(100 * s.baglam_agirligi.sum() / pos.baglam_agirligi.sum())}.")
     st.subheader("Efor–kapsama eğrisi")
-    st.line_chart(efor_egrisi(ENV_KEY, W_KEY), height=380, x_label="Efor (%)", y_label="Kapsama (%)")
+    st.caption("Kalın turuncu çizgi önerilen yöntem; dikey kesikli çizgi yukarıda seçilen efor düzeyi.")
+    egri = efor_egrisi(ENV_KEY, W_KEY).reset_index().melt("Efor (%)", var_name="Strateji", value_name="Kapsama (%)")
+    onerilen = "ML + AHP-SAW (önerilen)"
+    cizgi = alt.Chart(egri).mark_line(point=True).encode(
+        x=alt.X("Efor (%):Q", axis=alt.Axis(format=".0f")),
+        y=alt.Y("Kapsama (%):Q", scale=alt.Scale(domain=[0, 100])),
+        color=alt.Color("Strateji:N", sort=stratejiler, scale=alt.Scale(
+            domain=stratejiler, range=["#9CA3AF", "#6B9BD1", "#E8A33D", "#7C9A6B", "#C2410C"])),
+        strokeWidth=alt.condition(alt.datum.Strateji == onerilen, alt.value(4), alt.value(1.8)),
+        tooltip=["Strateji:N", alt.Tooltip("Efor (%):Q", format=".1f"), alt.Tooltip("Kapsama (%):Q", format=".1f")],
+    )
+    dikey = alt.Chart(pd.DataFrame({"x": [efor]})).mark_rule(strokeDash=[5, 4], color="#14213D").encode(
+        x=alt.X("x:Q", title="Efor (%)"))
+    grafik_goster(cizgi + dikey, 400)
 
     st.subheader("Kritik ve internete açık varlıklardaki istismarlar")
     kk = IO[(IO.etiket == 1) & (IO.kritiklik >= 4) & (IO.aciklik == 3)]
     if kk.empty:
         st.info("Bu envanterde kritiklik ≥ 4 ve internete açık varlıkta istismar yok.")
     else:
-        st.dataframe(pd.DataFrame({"Ay": kk.anlik_goruntu.map(ay_etiketi), "CVE": kk.cve_id, "Varlık": kk.varlik,
-                                   "CVSS": kk.cvss_skor, "EPSS": kk.epss_skor, "Karar": kk.karar}),
-                     hide_index=True, **GENIS, column_config=TABLO_AYAR)
+        st.dataframe(tr_tablo(pd.DataFrame({"Ay": kk.anlik_goruntu.map(ay_etiketi), "CVE": kk.cve_id,
+                                            "Varlık": kk.varlik, "CVSS": kk.cvss_skor, "EPSS": kk.epss_skor,
+                                            "Karar": kk.karar}), {"CVSS": 1, "EPSS": 5}),
+                     hide_index=True, **GENIS)
         st.caption(f"{(kk.karar == 'Hemen yamala').sum()} / {len(kk)} tanesi 'Hemen yamala' kategorisinde.")
 
 # ----------------------------------------------------------------------
@@ -530,6 +652,7 @@ else:
     st.title("Hakkında")
     st.markdown("""
 **Yazılım Zafiyetlerinde Bağlam Duyarlı Yama Önceliklendirme için Karar Destek Sistemi**
+
 Ahmet Balcı, Doç. Dr. Cemal Aktürk · Gaziantep İslam Bilim ve Teknoloji Üniversitesi
 
 **Veri kaynakları**
@@ -547,3 +670,12 @@ Ahmet Balcı, Doç. Dr. Cemal Aktürk · Gaziantep İslam Bilim ve Teknoloji Ün
 
 **Sınırlılıklar:** KEV yalnızca kamuya açık istismarları içerir; sanal kurum ve AHP yargıları tek değerlendiriciye aittir; üretici düzeyinde eşleme, kurumdaki sürümün gerçekten etkilenip etkilenmediğini ayırt etmez.
 """)
+
+# ======================================================================
+# Sayfa değiştiyse içerik çizildikten sonra en üste kaydır
+if SAYFA_DEGISTI:
+    st.components.v1.html(
+        f"<script>/* {sayfa} */ const d = window.parent.document; const yukari = () => "
+        "(d.querySelector('[data-testid=\"stMain\"]') || d.querySelector('section.main'))"
+        "?.scrollTo({top: 0}); [0, 200, 600].forEach(t => setTimeout(yukari, t));</script>",
+        height=0)

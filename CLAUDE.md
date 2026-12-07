@@ -87,6 +87,12 @@ Streamlit kurulu olduğu için yerelde uygulamayı gerçekten çalıştırıp ta
 - Duyarlılık (Şubat 2025, ±%50): en düşük ρ 0,975 (istismar olasılığı); en yüksek karar değişimi %6,63 (varlık kritikliği). SAW–TOPSIS ρ = 0,955.
 - Model (CVE düzeyi, test): ROC-AUC 0,875 [0,838–0,908]; EPSS 0,650; CVSS 0,743; ilk %1'de kapsama %36,0.
 
+Bütün bu sayıları tek komutla kontrol eden test (her satır TAMAM/HATA yazar, en sonda özet verir):
+
+```
+python testler/dogrulama.py
+```
+
 Hızlı kontrol betiği:
 
 ```python

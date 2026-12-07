@@ -200,6 +200,28 @@ def kapsama(io: pd.DataFrame, kolon: str, efor: float):
     return 100 * yak / len(pos), 100 * yb / pos.baglam_agirligi.sum()
 
 
+def kapsama_egrisi(io: pd.DataFrame, kolon: str, eforlar) -> pd.DataFrame:
+    """`kapsama` ile aynı sonucu birçok efor düzeyi için tek geçişte hesaplar.
+    Her ay bir kez (kararlı) sıralanır; ilk k satırdaki istismarlar birikimli toplamdan okunur.
+    Kararlı azalan sıralama, `nlargest(keep="first")` ile aynı eşitlik kuralını uygular."""
+    pos = io[io.etiket == 1]
+    if pos.empty:
+        return pd.DataFrame({"kapsama": np.nan, "baglam": np.nan}, index=list(eforlar))
+    yak = np.zeros(len(eforlar))
+    yb = np.zeros(len(eforlar))
+    for _, g in io.groupby("anlik_goruntu"):
+        s = g.sort_values(kolon, ascending=False, kind="stable")
+        e = (s.etiket.to_numpy() == 1)
+        ky = np.concatenate([[0], np.cumsum(e)])
+        kb = np.concatenate([[0], np.cumsum(np.where(e, s.baglam_agirligi.to_numpy(), 0))])
+        for i, ef in enumerate(eforlar):
+            k = int(len(g) * ef)
+            yak[i] += ky[k]
+            yb[i] += kb[k]
+    return pd.DataFrame({"kapsama": 100 * yak / len(pos), "baglam": 100 * yb / pos.baglam_agirligi.sum()},
+                        index=list(eforlar))
+
+
 def strateji_kolonlari(io: pd.DataFrame, w: np.ndarray) -> pd.DataFrame:
     io = io.copy()
     io["s_cvss"] = io.cvss_skor.fillna(0)

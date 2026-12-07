@@ -84,6 +84,9 @@ def metric(label, value, delta=None, **k):
 
 
 def dataframe(data, **k):
+    if hasattr(data, "to_html") and hasattr(data, "data"):  # pandas Styler: biçimlemeyi gerçekten çalıştır
+        data.to_html()
+        data = data.data
     assert isinstance(data, (pd.DataFrame, pd.Series)), type(data)
     for anahtar in k:
         assert anahtar in {"hide_index", "use_container_width", "width", "height", "column_config"}, anahtar
@@ -104,6 +107,14 @@ def _grafik(ad):
 
 bar_chart = _grafik("bar_chart")
 line_chart = _grafik("line_chart")
+
+
+def altair_chart(chart, **k):
+    chart.to_dict()  # şemayı doğrular; hatalı grafik burada hata verir
+    _kayit("altair_chart", k)
+
+
+components = types.SimpleNamespace(v1=types.SimpleNamespace(html=lambda *a, **k: _kayit("html", *a)))
 
 
 def radio(label, options, **k):
