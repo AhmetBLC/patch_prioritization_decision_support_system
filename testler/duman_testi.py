@@ -11,7 +11,7 @@ ARAC = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [PROJE, ARAC]
 os.chdir(PROJE)
 
-SAYFALAR = ["Genel bakış", "Karar listesi", "Açık detayı", "Yeni açık değerlendir", "Tarama dosyası yükle","Varlık envanteri",
+SAYFALAR = ["Genel bakış", "Karar listesi", "Açık detayı", "Yeni açık değerlendir", "Tarama dosyası yükle", "Canlı veri", "Varlık envanteri",
             "AHP ağırlıkları", "Duyarlılık analizi", "Yöntem karşılaştırması", "Hakkında"]
 sonuc = []
 st = None

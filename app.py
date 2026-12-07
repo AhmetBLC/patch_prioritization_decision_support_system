@@ -15,6 +15,7 @@ import streamlit as st
 
 from kds import karar as K
 from kds import rapor as R
+from kds import canli as C
 from kds import tarama as TR
 from kds.model import IstismarModeli, cvss_coz
 
@@ -171,6 +172,28 @@ def rapor_dosyasi(tur: str, env_key: tuple, w_key: tuple, kapasite: tuple, ay: s
     return R.excel_raporu(r) if tur == "excel" else R.pdf_raporu(r)
 
 
+# Canlı veri (internetten çekilen günlük anlık görüntüler, veri/canli/ içinde saklanır)
+@st.cache_resource(show_spinner="Canlı veri yükleniyor…", max_entries=3)
+def canli_verisi(gun: str, surum: float):
+    return C.yukle(gun)
+
+
+@st.cache_resource(show_spinner="Canlı veri için kararlar hesaplanıyor…", max_entries=4)
+def canli_puanli(gun: str, surum: float, env_key: tuple, w_key: tuple, kapasite: tuple) -> pd.DataFrame:
+    d, _ = canli_verisi(gun, surum)
+    ogeler = K.is_ogeleri(d, env_from_key(env_key))
+    return ogeler if ogeler.empty else K.puanla(ogeler, np.array(w_key), kapasite)
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def canli_rapor(tur: str, gun: str, surum: float, env_key: tuple, w_key: tuple, kapasite: tuple, cr: float,
+                ahp_modu: str) -> bytes:
+    io_c = canli_puanli(gun, surum, env_key, w_key, kapasite)
+    r = R.rapor_verisi(io_c, len(canli_verisi(gun, surum)[0]), gun, np.array(w_key), cr, kapasite, ahp_modu,
+                       gorunum=f"{tarih(gun)} (canlı veri)", baslik=f"Karar raporu: {tarih(gun)} (canlı veri)")
+    return R.excel_raporu(r) if tur == "excel" else R.pdf_raporu(r)
+
+
 # Yeni Streamlit sürümleri indirme verisini düğmeye basılınca üretebilir (sayfa her yenilendiğinde değil)
 try:
     from streamlit.elements.widgets.button import DownloadButtonDataType as _IndirmeTuru
@@ -263,7 +286,7 @@ with st.sidebar:
     sayfa = st.radio(
         "Sayfa",
         ["Genel bakış", "Karar listesi", "Açık detayı", "Yeni açık değerlendir", "Tarama dosyası yükle",
-         "Varlık envanteri",
+         "Canlı veri", "Varlık envanteri",
          "AHP ağırlıkları", "Duyarlılık analizi", "Yöntem karşılaştırması", "Hakkında"],
         label_visibility="collapsed",
     )
@@ -272,6 +295,8 @@ with st.sidebar:
     st.session_state._son_sayfa = sayfa
     st.divider()
     ay = st.selectbox("Anlık görüntü (ayın 1'i)", AYLAR, index=len(AYLAR) - 1, format_func=ay_etiketi)
+    if sayfa == "Canlı veri":
+        st.caption("Canlı veri sayfası bu ay seçimini kullanmaz; günü sayfanın kendisinde seçin.")
     with st.expander("Aylık yama kapasitesi", expanded=False):
         st.caption("İş öğelerinin yüzde kaçı her kategoriye girsin? Varsayılan toplam %15, "
                    "kurumların aylık ortalama kapatma oranına (%15,5) dayanır.")
@@ -623,6 +648,109 @@ elif sayfa == "Tarama dosyası yükle":
         st.subheader("Değerlendirilemeyen açıklar")
         st.dataframe(disarida.assign(Kaynak=disarida.Kaynak.replace("", "(belirtilmemiş)")), hide_index=True,
                      **GENIS)
+
+# ----------------------------------------------------------------------
+elif sayfa == "Canlı veri":
+    st.title("Canlı veri")
+    st.markdown(
+        "Seçilen gün için **NVD** (açık kayıtları), **FIRST EPSS** (istismar puanları) ve **CISA KEV** "
+        "(istismar edildiği bilinen açıklar) internetten çekilir. O gün KEV'de olmayan açıklar bildirideki "
+        "modelle puanlanır ve aynı AHP-SAW yöntemiyle karara bağlanır. Envanter, AHP ağırlıkları ve kapasite "
+        "uygulamadaki ayarlarınızdır.")
+    st.info(
+        "**Gösterim amaçlıdır.** Bildirideki doğrulanmış sonuçlar Temmuz 2024 – Şubat 2025 test dönemine aittir.\n"
+        "- EPSS o tarihten sonra yeni model sürümlerine geçti; bizim model EPSS v3 ile eğitildi. Canlı olasılıklar "
+        "bu yüzden bildirideki kadar güvenilir sayılmamalı.\n"
+        "- NVD, yeni açıkların bir kısmına üretici (CPE) bilgisini geç ekliyor; bunlar envanterle henüz eşleşmez.\n"
+        "- \"30 gün içinde istismar edildi mi?\" bilgisi karar anında bilinmez; bu sayfada gösterilmez.")
+
+    c1, c2 = st.columns([1, 2])
+    gun = c1.date_input("Gün", value=date.today(), min_value=date(2025, 2, 2), max_value=date.today(),
+                        format="DD.MM.YYYY")
+    anahtar = c2.text_input("NVD API anahtarı (isteğe bağlı)", type="password",
+                            help="Anahtar olmadan NVD dakikada ~10 isteğe izin verir: ilk indirme 5–10 dakika sürer. "
+                                 "Ücretsiz anahtarla (nvd.nist.gov/developers) ~1 dakika. Anahtar diske kaydedilmez.")
+    nb = C.nvd_onbellek_bilgisi()
+    st.caption("NVD önbelleği: " + (f"{tarih(nb['son_gun'])} gününe kadar {tam(nb['kayit'])} yeni kayıt; "
+                                    "yalnızca eksik günler indirilir." if nb else
+                                    "henüz yok; ilk çekimde Şubat 2025'ten bu yana yayımlanan açıklar indirilir."))
+    if st.button("Veriyi çek ve değerlendir", type="primary"):
+        cubuk = st.progress(0.0, text="Başlıyor…")
+        try:
+            _, b = C.olustur(gun, cve, model(), anahtar, lambda o, m: cubuk.progress(min(max(o, 0.0), 1.0), text=m))
+            st.session_state.canli_gun = b["gun"]
+            cubuk.empty()
+        except Exception as e:  # ağ hatası vb.: sayfa çökmesin
+            cubuk.empty()
+            st.error(f"Veri çekilemedi: {e}")
+
+    gunler = C.kayitli_gunler()
+    if not gunler:
+        st.info("Henüz çekilmiş canlı veri yok. Bir gün seçip **Veriyi çek ve değerlendir** düğmesine basın.")
+        st.stop()
+    secili = st.session_state.get("canli_gun")
+    secili = st.selectbox("Gösterilecek gün", gunler, index=gunler.index(secili) if secili in gunler else 0,
+                          format_func=tarih, help="Daha önce çekilen günler veri/canli/ klasöründe saklanır.")
+    st.session_state.canli_gun = secili
+    surum = C.kayit_yolu(secili).stat().st_mtime
+    d_c, bilgi = canli_verisi(secili, surum)
+    io_c = canli_puanli(secili, surum, ENV_KEY, W_KEY, KAP)
+
+    st.subheader(f"{tarih(secili)} anlık görüntüsü")
+    st.caption(f"EPSS dosyası: {tarih(bilgi.get('epss_gunu', ''))} · EPSS model sürümü: {bilgi.get('epss_surumu', '?')} "
+               f"· o gün KEV'de {tam(bilgi.get('kev_sayisi', 0))} açık (bunlar zaten Hemen yamala, listeye alınmaz)")
+    c = st.columns(4)
+    c[0].metric("Değerlendirilen CVE", tam(len(d_c)))
+    c[1].metric("Şubat 2025'ten sonra yayımlanan", tam(bilgi.get("yeni_cve", 0)))
+    c[2].metric("İş öğesi (CVE × varlık)", tam(len(io_c)))
+    c[3].metric("En yüksek istismar olasılığı", ondalik(d_c.ml_olasilik.max(), 3))
+    if io_c.empty:
+        st.warning("Envanterdeki üreticilerle eşleşen açık yok.")
+        st.stop()
+
+    c = st.columns(4)
+    say = io_c.karar.value_counts()
+    for col, k in zip(c, K.KARARLAR):
+        with col:
+            st.markdown(karar_rozeti(k), unsafe_allow_html=True)
+            st.metric(f"SSVC: {K.SSVC[k]}", tam(say.get(k, 0)))
+
+    c = st.columns([1, 1, 3])
+    argumanlar = (secili, surum, ENV_KEY, W_KEY, KAP, float(CR), AHP_MODU)
+    for col, tur, etiket, uzanti, mime in [
+        (c[0], "excel", "Excel raporu indir", "xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+        (c[1], "pdf", "PDF raporu indir", "pdf", "application/pdf"),
+    ]:
+        veri = (lambda t=tur: canli_rapor(t, *argumanlar)) if TEMBEL_INDIRME else canli_rapor(tur, *argumanlar)
+        ek = {"icon": ":material/download:", "on_click": "ignore"} if _surum(st.__version__) >= (1, 46) else {}
+        col.download_button(etiket, veri, file_name=f"yama_karar_raporu_canli_{secili}.{uzanti}", mime=mime, **ek)
+
+    st.subheader("En acil 15 iş öğesi")
+    karar_tablosu_goster(io_c.nsmallest(15, "sira"), False, height=tablo_yuksekligi(15))
+
+    st.subheader("Karar listesi")
+    c1, c2 = st.columns([2, 3])
+    kararlar = c1.multiselect("Karar", K.KARARLAR, default=["Hemen yamala", "Bu hafta"], placeholder="Tüm kararlar",
+                              key="canli_karar")
+    arama = c2.text_input("CVE ara", placeholder="ör. CVE-2025-", key="canli_ara")
+    f = io_c if not kararlar else io_c[io_c.karar.isin(kararlar)]
+    if arama.strip():
+        f = f[f.cve_id.str.contains(arama.strip(), case=False, regex=False)]
+    st.write(f"**{tam(len(f))}** satır" + (" (ilk 1.000 gösteriliyor)" if len(f) > 1000 else ""))
+    karar_tablosu_goster(f.nsmallest(1000, "sira"), False)
+
+    st.subheader("Yeni açıklar: Şubat 2025'ten sonra yayımlananlar")
+    yeni = d_c[pd.to_datetime(d_c.yayin_tarihi) >= pd.Timestamp(C.TABAN_SONU)]
+    c = st.columns(3)
+    c[0].metric("Yeni CVE", tam(len(yeni)))
+    c[1].metric("Üretici (CPE) bilgisi olmayan", yuzde(100 * yeni.satici.isna().mean()))
+    c[2].metric("CVSS v3 puanı olmayan", yuzde(100 * yeni.cvss_skor.isna().mean()))
+    en_yuksek = yeni.nlargest(10, "ml_olasilik")
+    st.caption("Envanterden bağımsız, istismar olasılığı en yüksek 10 yeni açık:")
+    st.dataframe(tr_tablo(pd.DataFrame({
+        "CVE": en_yuksek.cve_id, "Yayın": en_yuksek.yayin_tarihi.map(tarih), "Üretici": en_yuksek.satici.fillna(""),
+        "İstismar olasılığı": en_yuksek.ml_olasilik, "CVSS": en_yuksek.cvss_skor, "EPSS": en_yuksek.epss_skor}),
+        {"İstismar olasılığı": 4, "CVSS": 1, "EPSS": 5}), hide_index=True, **GENIS)
 
 # ----------------------------------------------------------------------
 elif sayfa == "Varlık envanteri":

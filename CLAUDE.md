@@ -37,13 +37,15 @@ Kurumun önünde binlerce açık (CVE) varken hangisinin önce yamalanacağına 
 ## Klasör yapısı
 
 ```
-app.py                      Streamlit arayüzü (10 sayfa, kenar çubuğundan seçilir)
+app.py                      Streamlit arayüzü (11 sayfa, kenar çubuğundan seçilir)
 kds/karar.py                Envanter, AHP, iş öğeleri, SAW/TOPSIS, karar, duyarlılık, kapsama
 kds/rapor.py                Aylık karar raporu: Excel (openpyxl) ve PDF (fpdf2); Genel bakış sayfasından indirilir
 kds/tarama.py               Tarama dosyası (Nessus/OpenVAS CSV, düz CVE listesi) okuma ve karara bağlama
+kds/canli.py                Canlı veri: seçilen gün için NVD + EPSS + KEV indirip anlık görüntü üretir
 ornek_cikti/                Şubat 2025 için örnek Excel ve PDF raporu
 ornek_tarama/               "Tarama dosyası yükle" sayfasının örnek Nessus CSV'si ve CVE listesi
 veri/kev.csv                CISA KEV kataloğu (eklenme tarihiyle); tarama sayfasındaki KEV kuralı için
+veri/canli/                 Canlı veri önbelleği (NVD kayıtları, günlük anlık görüntüler); git'e girmez
 kds/model.py                İstismar modeli (numpy ile ağaç yürütme) + CVSS v3.1 hesaplayıcı
 model/istismar_modeli.npz   47 ağaçlık model, sklearn'den bağımsız; model_bilgi.json özellik listesi
 veri/cve_aylik.csv.gz       Uygulamanın verisi: test dönemi, CVE × ay, ml_olasilik dahil
@@ -116,6 +118,7 @@ print(io.groupby(["karar", "etiket"]).size())
 - `st.cache_resource` ile önbelleğe alınan DataFrame'leri yerinde değiştirme; önce kopya al.
 - `kds/` içindeki modülleri değiştirince çalışan Streamlit sunucusunu yeniden başlat; sunucu bu modülleri her zaman yeniden yüklemiyor.
 - Ek seçenekler (varsayılanı bildiriyle aynı): çok uzmanlı (grup) AHP, AHP sayfasındaki anahtarla açılır; uzman yargıları geometrik ortalamayla (AIJ) birleştirilir (`K.grup_matrisi`). Örnek uzmanlar kurgusaldır.
+- Canlı veri (`kds/canli.py`, "Canlı veri" sayfası): 2025-02-01'den önce yayımlanan CVE'ler `cve_aylik.csv.gz`'nin son anlık görüntüsünden, sonrakiler NVD API'den (artımlı, `veri/canli/nvd_yeni.csv.gz`) gelir. Sızıntı kuralları aynıdır (T'de KEV'dekiler çıkarılır, EPSS yalnızca geriye 5 gün, referans sayısı yok). Özellik üretimi doğrulandı: Şubat 2025 aynı hatla yeniden hesaplanınca `ml_olasilik` farkı < 1e-7. Güncel EPSS yeni model sürümünde (v3 değil): sonuçlar gösterim amaçlıdır, arayüzde böyle yazar.
 - Tarama dosyası yükleme: dosyadaki CVE × varlık çifti ayın iş öğeleri arasında varsa puanı/kararı aynen alınır; yoksa aynı AHP-SAW puanıyla ayın sıralamasına yerleştirilir (`K.ek_ogeleri_puanla`, ayın kendi sıralamasını değiştirmez). T tarihinde KEV'de olan CVE'ler kural gereği Hemen yamala alır.
 
 ## Geliştirme fikirleri (kullanıcıyla konuşulmadı, öneri olarak sun)

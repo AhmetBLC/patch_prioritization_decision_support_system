@@ -35,8 +35,10 @@ def ay_etiketi(s: str) -> str:
 
 
 # ----------------------------------------------------------------------
-def rapor_verisi(io_ay: pd.DataFrame, cve_sayisi: int, ay: str, w, cr: float, kapasite, ahp_modu: str) -> dict:
-    """Excel ve PDF'in ortak girdisi. io_ay: seçilen ayın puanlanmış iş öğeleri."""
+def rapor_verisi(io_ay: pd.DataFrame, cve_sayisi: int, ay: str, w, cr: float, kapasite, ahp_modu: str,
+                 gorunum: str | None = None, baslik: str | None = None) -> dict:
+    """Excel ve PDF'in ortak girdisi. io_ay: seçilen ayın puanlanmış iş öğeleri.
+    gorunum / baslik: canlı veri gibi ayın 1'i olmayan anlık görüntüler için (varsayılan: aylık)."""
     say = io_ay.karar.value_counts()
     acil = io_ay[io_ay.karar != "Kabul et ve izle"].sort_values("sira")
     liste = pd.DataFrame({
@@ -65,6 +67,8 @@ def rapor_verisi(io_ay: pd.DataFrame, cve_sayisi: int, ay: str, w, cr: float, ka
     return {
         "ay": ay,
         "ay_adi": ay_etiketi(ay),
+        "gorunum": gorunum or f"{ay_etiketi(ay)} (ayın 1'i)",
+        "baslik": baslik or f"Aylık karar raporu: {ay_etiketi(ay)}",
         "tarih": date.today().strftime("%d.%m.%Y"),
         "cve_sayisi": int(cve_sayisi),
         "is_ogesi": len(io_ay),
@@ -89,7 +93,7 @@ def excel_raporu(r: dict) -> bytes:
     ozet = [
         ("Rapor", "Yazılım zafiyetleri için yama önceliklendirme KDS: aylık karar raporu"),
         ("Rapor tarihi", r["tarih"]),
-        ("Anlık görüntü", f"{r['ay_adi']} (ayın 1'i)"),
+        ("Anlık görüntü", r["gorunum"]),
         ("Değerlendirilen CVE", r["cve_sayisi"]),
         ("İş öğesi (CVE × varlık)", r["is_ogesi"]),
         ("Eşleşen varlık", r["varlik_sayisi"]),
@@ -217,9 +221,9 @@ def pdf_raporu(r: dict, acil_sayisi: int = 15) -> bytes:
     pdf.set_margins(15, 15, 15)
     # Başlık
     yaz("Yama Önceliklendirme KDS", 9, renk=gri)
-    yaz(f"Aylık karar raporu: {r['ay_adi']}", 18, kalin=True, h=9)
+    yaz(r["baslik"], 18, kalin=True, h=9)
     h, b, p = r["kapasite"]
-    yaz(f"Rapor tarihi {r['tarih']} · Anlık görüntü {r['ay_adi']} (ayın 1'i) · AHP: {r['ahp_modu']} "
+    yaz(f"Rapor tarihi {r['tarih']} · Anlık görüntü {r['gorunum']} · AHP: {r['ahp_modu']} "
         f"(CR = {ondalik(r['cr'], 4)}) · Kapasite: Hemen %{ondalik(h, 1)}, Bu hafta %{ondalik(b, 1)}, "
         f"Planlı %{ondalik(p, 1)}", 8.5, renk=gri, h=4.5)
     pdf.ln(3)

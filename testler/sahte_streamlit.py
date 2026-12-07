@@ -150,6 +150,14 @@ def select_slider(label, options, value=None, key=None, on_change=None, args=(),
 
 
 def text_input(label, value="", **k): return value
+
+
+class _Ilerleme:
+    def progress(self, *a, **k): pass
+    def empty(self): pass
+
+
+def progress(*a, **k): return _Ilerleme()
 def file_uploader(label, **k): return None  # yüklenen dosya yok: sayfa örnek dosyayı kullanır
 def number_input(label, min_value=None, max_value=None, value=None, **k): return value
 def date_input(label, value=None, **k): return value
