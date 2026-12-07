@@ -1,0 +1,21 @@
+Kriter,Ağırlık değişimi,Spearman ρ,Kararı değişen iş öğesi %
+İstismar olasılığı (ML),-50%,0.975,4.94
+İstismar olasılığı (ML),-20%,0.997,1.96
+İstismar olasılığı (ML),+20%,0.998,1.95
+İstismar olasılığı (ML),+50%,0.994,4.02
+Teknik etki (CVSS),-50%,0.994,2.58
+Teknik etki (CVSS),-20%,0.999,0.78
+Teknik etki (CVSS),+20%,0.999,0.79
+Teknik etki (CVSS),+50%,0.995,1.69
+Varlık kritikliği,-50%,0.981,6.63
+Varlık kritikliği,-20%,0.997,2.7
+Varlık kritikliği,+20%,0.997,1.58
+Varlık kritikliği,+50%,0.984,4.27
+Ağa açıklık,-50%,0.992,3.69
+Ağa açıklık,-20%,0.999,1.33
+Ağa açıklık,+20%,0.999,1.14
+Ağa açıklık,+50%,0.994,3.06
+Yama maliyeti,-50%,0.997,1.39
+Yama maliyeti,-20%,1.0,0.58
+Yama maliyeti,+20%,1.0,0.56
+Yama maliyeti,+50%,0.997,2.17

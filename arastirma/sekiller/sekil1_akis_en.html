@@ -1,0 +1,29 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;background:#fff;font-family:"Times New Roman",Times,serif;color:#111}
+#c{position:relative;width:1300px;height:900px}
+.b{position:absolute;border:2px solid #999;border-radius:10px;background:#fff;text-align:center;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;padding:6px 10px}
+.b b{font-size:24px}.b span{font-size:20px;color:#333;line-height:1.35}
+.k{border:2.5px solid #1f5fb4;background:#e6eefa}
+svg{position:absolute;left:0;top:0}
+</style></head><body><div id="c">
+<svg width="1300" height="900"><defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+<g stroke="#888" stroke-width="2" fill="none">
+<path d="M215,110 V135 H1085 V110"/><path d="M650,110 V170" marker-end="url(#a)"/>
+<path d="M650,270 V320" marker-end="url(#a)"/>
+<path d="M650,420 V485" marker-end="url(#a)"/>
+<path d="M290,555 H340" marker-end="url(#a)"/>
+<path d="M650,625 V660 M185,660 H1115 M185,660 V700 M495,660 V700 M805,660 V700 M1115,660 V700"/>
+<path d="M185,690 V700" marker-end="url(#a)"/><path d="M495,690 V700" marker-end="url(#a)"/><path d="M805,690 V700" marker-end="url(#a)"/><path d="M1115,690 V700" marker-end="url(#a)"/>
+</g></svg>
+<div class="b" style="left:20px;top:10px;width:390px;height:100px"><b>NVD</b><span>CVSS, CWE, vendor (CPE)</span></div>
+<div class="b" style="left:455px;top:10px;width:390px;height:100px"><b>FIRST EPSS</b><span>score and percentile on day T</span></div>
+<div class="b" style="left:890px;top:10px;width:390px;height:100px"><b>CISA KEV</b><span>date added → label</span></div>
+<div class="b" style="left:330px;top:170px;width:640px;height:100px"><b>Monthly snapshot (1st day of each month, T)</b><span>CVEs not in KEV at T · label: added to KEV within 30 days</span></div>
+<div class="b" style="left:330px;top:320px;width:640px;height:100px"><b>Exploitation prediction model (gradient boosting)</b><span>output: exploitation probability → within-month percentile rank</span></div>
+<div class="b" style="left:20px;top:470px;width:270px;height:170px"><b>Asset inventory</b><span>criticality (1–5)<br>exposure (1–3)<br>patching cost (1–5)</span></div>
+<div class="b k" style="left:340px;top:485px;width:620px;height:140px"><b>AHP-weighted decision layer (SAW)</b><span>Exploitation 0.39 · Criticality 0.21 · Exposure 0.21<br>Technical impact (CVSS) 0.12 · Patching cost 0.07</span></div>
+<div class="b" style="left:45px;top:700px;width:280px;height:100px"><b>Patch immediately</b><span>top 1% + CVEs in KEV</span></div>
+<div class="b" style="left:355px;top:700px;width:280px;height:100px"><b>Patch this week</b><span>next 4%</span></div>
+<div class="b" style="left:665px;top:700px;width:280px;height:100px"><b>Scheduled maintenance</b><span>next 10%</span></div>
+<div class="b" style="left:975px;top:700px;width:280px;height:100px"><b>Accept and monitor</b><span>remaining 85%</span></div>
+</div></body></html>

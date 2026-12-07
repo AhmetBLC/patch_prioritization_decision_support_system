@@ -1,0 +1,6 @@
+Strateji,Hemen yamala katmanında (ilk %1),Acil katmanda (ilk %5)
+CVSS,0/8,5/8
+EPSS,2/8,2/8
+ML (bağlamsız),5/8,5/8
+Önerilen: ML + AHP-SAW,8/8,8/8
+Shimizu & Hashimoto kuralı,-,2/8

@@ -1,0 +1,473 @@
+TY  - JOUR
+AU  - Jacobs, Jay
+AU  - Romanosky, Sasha
+AU  - Edwards, Benjamin
+AU  - Adjerid, Idris
+AU  - Roytman, Michael
+TI  - Exploit Prediction Scoring System (EPSS)
+T2  - Digital Threats: Research and Practice
+PY  - 2021
+VL  - 2
+IS  - 3
+SP  - 1
+EP  - 17
+DO  - 10.1145/3436242
+UR  - https://arxiv.org/abs/1908.04856
+KW  - İstismar tahmini
+KW  - Temel kaynak
+KW  - Okundu
+N1  - <p><strong>EPSS v1 (PDF: BlackHat 2019 ön baskısı; atıf bu 2021 kaydına)</strong></p><p><strong>Yöntem:</strong> Elastic net lojistik regresyon, 16 özellik; 12 ay içinde istismar olasılığı.</p><p><strong>Veri:</strong> 25.159 CVE (2016-2018), istismar oranı %3,7; etiketler kapalı ticari kaynaklardan.</p><p><strong>Bulgu:</strong> Zamana göre bölmede ROC-AUC 0,838, PR-AUC 0,266; CVSS 7+ ile aynı kapsama ~%61 daha az eforla.</p><p><strong>Bizden farkı:</strong> Yazarlar EPSS'in "risk" değil "tehdit" ölçtüğünü açıkça söylüyor: kurumun varlıklarını, ortamını, telafi edici kontrollerini ve yama maliyetini içermiyor. CVSS ile EPSS'i çarpmanın matematiksel olarak hatalı olduğunu, aradaki vakaların ortam bilgisiyle değerlendirilmesi gerektiğini belirtiyorlar. → MCDM katmanımızın doğrudan gerekçesi.</p>
+ER  - 
+
+TY  - CONF
+AU  - Jacobs, Jay
+AU  - Romanosky, Sasha
+AU  - Suciu, Octavian
+AU  - Edwards, Benjamin
+AU  - Sarabi, Armin
+TI  - Enhancing Vulnerability Prioritization: Data-Driven Exploit Predictions with Community-Driven Insights
+T2  - 2023 IEEE European Symposium on Security and Privacy Workshops (EuroS&PW)
+PB  - IEEE
+PY  - 2023
+SP  - 194
+EP  - 206
+DO  - 10.1109/EuroSPW59978.2023.00027
+UR  - https://ieeexplore.ieee.org/document/10190703
+KW  - İstismar tahmini
+KW  - Temel kaynak
+KW  - Okundu
+N1  - <p><strong>EPSS v3</strong></p><p><strong>Yöntem:</strong> XGBoost, 1.477 özellik, 30 günlük pencere; zamana göre bölme + 5 katlı çapraz doğrulama; SHAP ile açıklama.</p><p><strong>Veri:</strong> 192.035 CVE, 12.243'ü istismar edilmiş (%6,4).</p><p><strong>Bulgu:</strong> PR-AUC 0,779 (v2: 0,429). 0,088 eşiğiyle %82 kapsama için CVE'lerin %7,3'ü yeterli; CVSS 7+ aynı kapsama için %58,1 gerektiriyor. KEV tek başına: verimlilik %53,2, kapsama %5,9.</p><p><strong>Bizden farkı:</strong> Kurum bağlamı yok; etiketler ağ sensörlerinden geldiği için ağ tabanlı saldırılara yanlı.</p><p><strong>DİKKAT:</strong> KEV üyeliği EPSS'in girdi özelliklerinden biri → KEV'i etiket, EPSS'i girdi yaparsak veri sızıntısı olur. EPSS skorunu KEV'e eklenme tarihinden önceki bir günden almalıyız.</p>
+ER  - 
+
+TY  - JOUR
+AU  - Jacobs, Jay
+AU  - Romanosky, Sasha
+AU  - Adjerid, Idris
+AU  - Baker, Wade
+TI  - Improving vulnerability remediation through better exploit prediction
+T2  - Journal of Cybersecurity
+PY  - 2020
+VL  - 6
+IS  - 1
+SP  - tyaa015
+DO  - 10.1093/cybsec/tyaa015
+KW  - İstismar tahmini
+N1  - <p>Makine öğrenmesiyle istismar tahmini; coverage ve efficiency ile iyileştirme stratejileri. Bilinen zafiyetlerin yalnızca küçük bir kısmının gerçekte istismar edildiğini gösteriyor.</p>
+ER  - 
+
+TY  - CONF
+AU  - Bozorgi, Mehran
+AU  - Saul, Lawrence K.
+AU  - Savage, Stefan
+AU  - Voelker, Geoffrey M.
+TI  - Beyond heuristics: learning to classify vulnerabilities and predict exploits
+T2  - Proceedings of the 16th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining
+PB  - ACM
+PY  - 2010
+SP  - 105
+EP  - 114
+DO  - 10.1145/1835804.1835821
+KW  - İstismar tahmini
+N1  - <p>Makine öğrenmesiyle istismar tahmininin öncü çalışması (SVM). Tarihçe için atıf.</p>
+ER  - 
+
+TY  - CONF
+AU  - Sabottke, Carl
+AU  - Suciu, Octavian
+AU  - Dumitraș, Tudor
+TI  - Vulnerability Disclosure in the Age of Social Media: Exploiting Twitter for Predicting Real-World Exploits
+T2  - 24th USENIX Security Symposium (USENIX Security 15)
+PB  - USENIX Association
+PY  - 2015
+SP  - 1041
+EP  - 1056
+KW  - İstismar tahmini
+N1  - <p>Sosyal medya (Twitter) sinyalleriyle gerçek dünya istismar tahmini.</p>
+ER  - 
+
+TY  - CONF
+AU  - Suciu, Octavian
+AU  - Nelson, Connor
+AU  - Lyu, Zhuoer
+AU  - Bao, Tiffany
+AU  - Dumitraș, Tudor
+TI  - Expected Exploitability: Predicting the Development of Functional Vulnerability Exploits
+T2  - 31st USENIX Security Symposium (USENIX Security 22)
+PB  - USENIX Association
+PY  - 2022
+SP  - 377
+EP  - 394
+UR  - https://www.usenix.org/conference/usenixsecurity22/presentation/suciu
+KW  - İstismar tahmini
+N1  - <p>Zamanla değişen istismar edilebilirlik metriği (EE). Etiket gürültüsü (label noise) tartışması; KEV etiketimizin sınırlılıkları için atıf yapılabilir.</p>
+ER  - 
+
+TY  - JOUR
+AU  - Allodi, Luca
+AU  - Massacci, Fabio
+TI  - Comparing Vulnerability Severity and Exploits Using Case-Control Studies
+T2  - ACM Transactions on Information and System Security
+PY  - 2014
+VL  - 17
+IS  - 1
+SP  - 1
+EP  - 20
+DO  - 10.1145/2630069
+KW  - CVSS eleştirisi
+KW  - Temel kaynak
+KW  - Okundu
+N1  - <p><strong>(PDF: arXiv 2013 ön baskısı "My Software has a Vulnerability, should I Worry?"; atıf bu TISSEC 2014 kaydına)</strong></p><p><strong>Yöntem:</strong> Vaka-kontrol (case-control) çalışması; CVSS'in gerçek istismarı öngörmedeki duyarlılık/özgüllüğü.</p><p><strong>Veri:</strong> NVD (49.599 CVE), Exploit-DB, karaborsa exploit kitleri; gerçek istismar etiketi Symantec verisi.</p><p><strong>Bulgu:</strong> CVSS'in duyarlılığı yüksek ama özgüllüğü çok düşük (~%20-30); sadece CVSS'e göre yamalamak riski yalnızca ~%3-4 azaltıyor.</p><p><strong>Bizden farkı:</strong> Tahmin modeli ve kurum bağlamı yok; kendileri bağlamsal faktörleri gelecek çalışma olarak öneriyor. → "CVSS tek başına yetersiz" argümanımızın ana kaynağı.</p>
+ER  - 
+
+TY  - JOUR
+AU  - Spring, Jonathan
+AU  - Hatleback, Eric
+AU  - Householder, Allen
+AU  - Manion, Art
+AU  - Shick, Deana
+TI  - Time to Change the CVSS?
+T2  - IEEE Security & Privacy
+PY  - 2021
+VL  - 19
+IS  - 2
+SP  - 74
+EP  - 78
+KW  - CVSS eleştirisi
+N1  - <p>CVSS'in önceliklendirme aracı olarak kullanılmasının eleştirisi.</p>
+ER  - 
+
+TY  - JOUR
+AU  - Howland, Henry
+TI  - CVSS: Ubiquitous and Broken
+T2  - Digital Threats: Research and Practice
+PY  - 2023
+VL  - 4
+IS  - 1
+SP  - 1
+EP  - 12
+KW  - CVSS eleştirisi
+N1  - <p>CVSS'in yaygın ama sorunlu olduğunu savunan eleştirel çalışma.</p>
+ER  - 
+
+TY  - CONF
+AU  - Spring, Jonathan M.
+AU  - Hatleback, Eric
+AU  - Householder, Allen
+AU  - Manion, Art
+AU  - Shick, Deana
+TI  - Prioritizing Vulnerability Response: A Stakeholder-Specific Vulnerability Categorization (Version 1.1)
+T2  - Workshop on the Economics of Information Security (WEIS)
+PB  - Software Engineering Institute, Carnegie Mellon University
+PY  - 2020
+UR  - https://github.com/CERTCC/SSVC
+KW  - SSVC ve karar çerçeveleri
+KW  - Temel kaynak
+KW  - Okundu
+N1  - <p><strong>SSVC v1.1 (yazarların akademik atıf için önerdiği sürüm)</strong></p><p><strong>Yöntem:</strong> Karar ağaçları (geliştirici ve yama uygulayıcı için ayrı). Karar noktaları: istismar durumu (none/PoC/active), teknik etki, fayda, güvenlik etkisi, ağa açıklık (small/controlled/unavoidable), görev etkisi.</p><p><strong>Çıktı:</strong> Defer / Scheduled / Out-of-Band / Immediate.</p><p><strong>Bulgu:</strong> 6 analist, 9 CVE ile pilot; güvenlik etkisi (κ=0,122) ve görev etkisi (κ=0,146) için analistler arası uyum çok düşük.</p><p><strong>Bizden farkı:</strong> Tamamen elle ve nitel; sayısal/ML yöntemleri bilerek reddediyor. Bağlamsal karar noktalarında uyum düşük → biz bunu AHP ağırlıklarıyla sayısallaştırıp ML tahminiyle birleştiriyoruz. EPSS'in istismar kararını destekleyebileceğini kendileri söylüyor.</p><p><strong>Kullanımı:</strong> 4 karar etiketimizi SSVC ile eşleştir (Hemen yamala=Immediate, Bu hafta=Out-of-Band, Planlı bakım=Scheduled, Kabul et ve izle=Defer); açıklık düzeyleri internete açıklık kriterinin ölçeği olur.</p>
+ER  - 
+
+TY  - UNPB
+AU  - Shimizu, Naoyuki
+AU  - Hashimoto, Masaki
+TI  - Vulnerability Management Chaining: An Integrated Framework for Efficient Cybersecurity Risk Prioritization
+PB  - arXiv
+PY  - 2025
+UR  - https://arxiv.org/abs/2506.01220
+KW  - SSVC ve karar çerçeveleri
+KW  - EN YAKIN ÇALIŞMA
+KW  - Okundu
+N1  - <p><strong>EN YAKIN ÇALIŞMA</strong></p><p><strong>Yöntem:</strong> Karar ağacı: önce KEV veya EPSS ≥ 0,088 → sonra CVSS ≥ 7,0 → Critical / High / Monitor / Defer.</p><p><strong>Veri:</strong> 28.377 CVE (Nisan 2022 - Nisan 2023), KEV'de 922; doğrulama için yalnızca 90 istismar edilmiş CVE (satıcı raporları).</p><p><strong>Bulgu:</strong> Önerilen yöntem verimlilik %9,1, kapsama %85,6 (CVSS 7+: %0,5 / %90).</p><p><strong>Zayıf yönleri:</strong> (1) Doğrulama seti çok küçük ve KEV ile örtüşüyor (KEV verimliliği %74). (2) Sabit eşikler; CVSS eşiği yüzünden 2 tehlikeli CVE'yi yanlışlıkla geri plana atmışlar. (3) Varlık kritikliği ve ağa açıklık yok; kendileri formal karar analizini gelecek çalışma olarak öneriyor.</p><p><strong>Kullanımı:</strong> Karşılaştırma yöntemi (baseline) olarak birebir uygulanacak.</p>
+ER  - 
+
+TY  - CONF
+AU  - Koscinski, Viktoria
+AU  - Nelson, Mark
+AU  - Okutan, Ahmet
+AU  - Falso, Robert
+AU  - Mirakhorli, Mehdi
+TI  - Conflicting Scores, Confusing Signals: An Empirical Study of Vulnerability Scoring Systems
+T2  - Proceedings of the 2025 ACM SIGSAC Conference on Computer and Communications Security (CCS '25)
+PB  - ACM
+PY  - 2025
+UR  - https://arxiv.org/abs/2508.13644
+KW  - CVSS eleştirisi
+KW  - SSVC ve karar çerçeveleri
+N1  - <p>CVSS, EPSS, SSVC ve Exploitability Index'i 600 Microsoft CVE'si üzerinde karşılaştırıyor; sistemlerin birbirleriyle çok az uyuştuğunu buluyor. KEV'deki CVE'lerin %20'den azı KEV'e eklenmeden önce 0,5 üzeri EPSS almış. Skorların kurum bağlamıyla yorumlanmasını öneriyor. Motivasyon için güçlü güncel kaynak.</p>
+ER  - 
+
+TY  - UNPB
+AU  - Parla, Rianna
+TI  - Efficacy of EPSS in High Severity CVEs found in CISA KEV
+PB  - arXiv
+PY  - 2024
+UR  - https://arxiv.org/abs/2411.02618
+KW  - İstismar tahmini
+N1  - <p>EPSS'in KEV'deki yüksek önem dereceli CVE'ler üzerindeki başarısını sorguluyor. EPSS'in tek başına yetersizliği argümanı için.</p>
+ER  - 
+
+TY  - UNPB
+AU  - Jiang, Yuning
+AU  - Oo, Nay
+AU  - Meng, Qiaoran
+AU  - Lim, Hoon Wei
+AU  - Sikdar, Biplab
+TI  - A Survey on Vulnerability Prioritization: Taxonomy, Metrics, and Research Challenges
+PB  - arXiv
+PY  - 2025
+UR  - https://arxiv.org/abs/2502.11070
+KW  - Zafiyet önceliklendirme
+KW  - Temel kaynak
+KW  - Okundu
+N1  - <p><strong>Derleme</strong></p><p><strong>Yöntem:</strong> 82 çalışmalık sistematik literatür taraması (353 aday).</p><p><strong>Taksonomi:</strong> Etki, istismar edilebilirlik, bağlam (iş kritikliği, ağa açıklık, düzeltme süresi, kaynak kısıtı), tahmin, birleştirme.</p><p><strong>Bulgu:</strong> İstismar ve bağlam metriklerini birlikte kullanan sadece 22 çalışma var; tahmine dayalı metrikler 17 çalışmada; çok amaçlı/çok kriterli yöntemler az kullanılmış; makine öğrenmesi modellerinde açıklanabilirlik eksik.</p><p><strong>Kullanımı:</strong> Araştırma boşluğunu gerekçelendirmek + kriter seçimimizi (kritiklik, açıklık, yama maliyeti) bu taksonomiye dayandırmak için.</p>
+ER  - 
+
+TY  - JOUR
+AU  - Le, Triet H. M.
+AU  - Chen, Huaming
+AU  - Babar, M. Ali
+TI  - A Survey on Data-driven Software Vulnerability Assessment and Prioritization
+T2  - ACM Computing Surveys
+PY  - 2022
+VL  - 55
+IS  - 5
+SP  - 1
+EP  - 39
+DO  - 10.1145/3529757
+KW  - Zafiyet önceliklendirme
+N1  - <p>Veri güdümlü (ML/DL/NLP) zafiyet değerlendirme ve önceliklendirme derlemesi.</p>
+ER  - 
+
+TY  - JOUR
+AU  - Elder, Sarah
+AU  - Rahman, Md Rayhanur
+AU  - Fringer, Gage
+AU  - Kapoor, Kunal
+AU  - Williams, Laurie
+TI  - A Survey on Software Vulnerability Exploitability Assessment
+T2  - ACM Computing Surveys
+PY  - 2024
+VL  - 56
+IS  - 8
+SP  - 1
+EP  - 41
+DO  - 10.1145/3648610
+KW  - İstismar tahmini
+N1  - <p>İstismar edilebilirlik değerlendirme yöntemlerinin derlemesi.</p>
+ER  - 
+
+TY  - JOUR
+AU  - Farris, Katheryn A.
+AU  - Shah, Ankit
+AU  - Cybenko, George
+AU  - Ganesan, Rajesh
+AU  - Jajodia, Sushil
+TI  - VULCON: A System for Vulnerability Prioritization, Mitigation, and Management
+T2  - ACM Transactions on Privacy and Security
+PY  - 2018
+VL  - 21
+IS  - 4
+SP  - 1
+EP  - 28
+DO  - 10.1145/3196884
+KW  - Zafiyet önceliklendirme
+N1  - <p>Çok amaçlı optimizasyonla zafiyet önceliklendirme; varlığın görev kritikliğini kullanıyor.</p>
+ER  - 
+
+TY  - JOUR
+AU  - Hore, Soumyadeep
+AU  - Moomtaheen, Fariha
+AU  - Shah, Ankit
+AU  - Ou, Xinming
+TI  - Towards Optimal Triage and Mitigation of Context-Sensitive Cyber Vulnerabilities
+T2  - IEEE Transactions on Dependable and Secure Computing
+PY  - 2022
+VL  - 20
+IS  - 2
+SP  - 1270
+EP  - 1285
+DO  - 10.1109/TDSC.2022.3152164
+KW  - Zafiyet önceliklendirme
+N1  - <p>CVSS'i ağ bağlamıyla (varlık önemi, mevcut savunmalar) birleştiren karar destek sistemi.</p>
+ER  - 
+
+TY  - JOUR
+AU  - Jung, Bill
+AU  - Li, Yan
+AU  - Bechor, Tamir
+TI  - CAVP: A context-aware vulnerability prioritization model
+T2  - Computers & Security
+PY  - 2022
+VL  - 116
+SP  - 102639
+DO  - 10.1016/j.cose.2022.102639
+KW  - Zafiyet önceliklendirme
+N1  - <p>Bağlam duyarlı zafiyet önceliklendirme modeli. Bağlam kriterlerimiz için karşılaştırma.</p>
+ER  - 
+
+TY  - JOUR
+AU  - Ahmadi Mehri, Vida
+AU  - Arlos, Patrik
+AU  - Casalicchio, Emiliano
+TI  - Automated Context-Aware Vulnerability Risk Management for Patch Prioritization
+T2  - Electronics
+PY  - 2022
+VL  - 11
+IS  - 21
+SP  - 3580
+DO  - 10.3390/electronics11213580
+KW  - Zafiyet önceliklendirme
+N1  - <p>Varlık envanteri ve kurallarla bağlam duyarlı yama önceliklendirme.</p>
+ER  - 
+
+TY  - JOUR
+AU  - Wang, Zibo
+AU  - Zhang, Yaofang
+AU  - Lv, Sicai
+AU  - Wang, Yingzhou
+AU  - Liu, Hongri
+AU  - Wang, Bailing
+TI  - Exploitation prioritization and residual risk assessment based on hybrid MCDM model
+T2  - Turkish Journal of Electrical Engineering and Computer Sciences
+PY  - 2026
+VL  - 34
+IS  - 1
+SP  - 1
+EP  - 30
+DO  - 10.55730/1300-0632.4160
+KW  - MCDM
+KW  - Zafiyet önceliklendirme
+N1  - <p>TÜBİTAK dergisi. BWM + MABAC hibrit MCDM ile istismar önceliklendirme ve saldırı grafiğiyle kalan risk; endüstriyel kontrol sistemi vaka çalışması. Farkımız: ML tabanlı istismar tahmini ve EPSS/KEV verisi kullanmamız.</p>
+ER  - 
+
+TY  - JOUR
+AU  - Liu, Qixu
+AU  - Zhang, Yuqing
+AU  - Kong, Ying
+AU  - Wu, Qianru
+TI  - Improving VRSS-based vulnerability prioritization using analytic hierarchy process
+T2  - Journal of Systems and Software
+PY  - 2012
+VL  - 85
+IS  - 8
+SP  - 1699
+EP  - 1708
+KW  - MCDM
+N1  - <p>AHP'nin zafiyet önceliklendirmede doğrudan kullanıldığı erken çalışma. AHP seçimimizi gerekçelendirmek için.</p>
+ER  - 
+
+TY  - CONF
+AU  - Anjum, Misbah
+AU  - Kapur, P. K.
+AU  - Agarwal, Vernika
+AU  - Khatri, Sunil Kumar
+TI  - A Framework for Prioritizing Software Vulnerabilities Using Fuzzy Best-Worst Method
+T2  - 2020 8th International Conference on Reliability, Infocom Technologies and Optimization (Trends and Future Directions) (ICRITO)
+PB  - IEEE
+PY  - 2020
+SP  - 311
+EP  - 316
+DO  - 10.1109/ICRITO48877.2020.9197854
+KW  - MCDM
+N1  - <p>Bulanık BWM ile zafiyet önceliklendirme. MCDM'nin bu alandaki kullanımına örnek.</p>
+ER  - 
+
+TY  - JOUR
+AU  - Saaty, Thomas L.
+TI  - Decision making with the analytic hierarchy process
+T2  - International Journal of Services Sciences
+PY  - 2008
+VL  - 1
+IS  - 1
+SP  - 83
+EP  - 98
+DO  - 10.1504/IJSSCI.2008.017590
+KW  - MCDM
+KW  - Yöntem
+N1  - <p>AHP yöntemi için standart atıf (ikili karşılaştırma, tutarlılık oranı).</p>
+ER  - 
+
+TY  - BOOK
+AU  - Hwang, Ching-Lai
+AU  - Yoon, Kwangsun
+TI  - Multiple Attribute Decision Making: Methods and Applications
+T3  - Lecture Notes in Economics and Mathematical Systems
+VL  - 186
+PB  - Springer
+CY  - Berlin, Heidelberg
+PY  - 1981
+KW  - MCDM
+KW  - Yöntem
+N1  - <p>TOPSIS yönteminin orijinal kaynağı.</p>
+ER  - 
+
+TY  - JOUR
+AU  - Behzadian, Majid
+AU  - Khanmohammadi Otaghsara, S.
+AU  - Yazdani, Morteza
+AU  - Ignatius, Joshua
+TI  - A state-of the-art survey of TOPSIS applications
+T2  - Expert Systems with Applications
+PY  - 2012
+VL  - 39
+IS  - 17
+SP  - 13051
+EP  - 13069
+DO  - 10.1016/j.eswa.2012.05.056
+KW  - MCDM
+KW  - Yöntem
+N1  - <p>TOPSIS uygulamalarının derlemesi; yöntem bölümünde ikincil atıf.</p>
+ER  - 
+
+TY  - RPRT
+AU  - Mell, Peter
+AU  - Spring, Jonathan
+TI  - Likely Exploited Vulnerabilities: A Proposed Metric for Vulnerability Exploitation Probability
+PB  - National Institute of Standards and Technology
+PY  - 2025
+M1  - NIST CSWP 41
+UR  - https://csrc.nist.gov/pubs/cswp/41/likely-exploited-vulnerabilities-a-proposed-metric/final
+KW  - İstismar tahmini
+N1  - <p>NIST'in LEV metriği; EPSS ve KEV'i tamamlayan yeni bir olasılık ölçüsü. Güncellik için atıf.</p>
+ER  - 
+
+TY  - ELEC
+AU  - Cybersecurity and Infrastructure Security Agency (CISA)
+TI  - Binding Operational Directive 22-01: Reducing the Significant Risk of Known Exploited Vulnerabilities
+PY  - 2021
+UR  - https://www.cisa.gov/news-events/directives/binding-operational-directive-22-01
+KW  - Veri kaynakları
+N1  - <p>KEV kataloğunun resmi dayanağı. Etiket kaynağımız (KEV) için atıf.</p>
+ER  - 
+
+TY  - ELEC
+AU  - Cybersecurity and Infrastructure Security Agency (CISA)
+TI  - Known Exploited Vulnerabilities Catalog
+UR  - https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+KW  - Veri kaynakları
+N1  - <p>Veriyi çektiğin tarihi "Erişim tarihi" alanına mutlaka yaz.</p>
+ER  - 
+
+TY  - ELEC
+AU  - National Institute of Standards and Technology (NIST)
+TI  - National Vulnerability Database (NVD)
+UR  - https://nvd.nist.gov/
+KW  - Veri kaynakları
+N1  - <p>CVE, CVSS vektörü ve CWE verisinin kaynağı. Erişim tarihini ekle.</p>
+ER  - 
+
+TY  - ELEC
+AU  - Forum of Incident Response and Security Teams (FIRST)
+TI  - Common Vulnerability Scoring System v3.1: Specification Document
+PY  - 2019
+UR  - https://www.first.org/cvss/v3.1/specification-document
+KW  - Veri kaynakları
+N1  - <p>CVSS v3.1 spesifikasyonu.</p>
+ER  - 
+
+TY  - ELEC
+AU  - Forum of Incident Response and Security Teams (FIRST)
+TI  - Exploit Prediction Scoring System (EPSS)
+UR  - https://www.first.org/epss/
+KW  - Veri kaynakları
+N1  - <p>Günlük EPSS skorları ve API. Kullandığın EPSS sürümünü (v3/v4) ve tarih anlık görüntüsünü makalede belirt.</p>
+ER  - 

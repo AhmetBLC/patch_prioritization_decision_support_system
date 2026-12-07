@@ -1,0 +1,7 @@
+Yöntem,ROC-AUC,ROC-AUC %95 GA,PR-AUC,PR-AUC / taban oran,Kapsama @ ilk %1,Kapsama @ ilk %5,Kapsama @ ilk %10
+GradyanArtirma,0.875,0.838-0.908,0.0028,45.2,36.0,53.9,62.9
+RastgeleOrman,0.882,0.850-0.914,0.0012,18.9,23.6,53.9,67.4
+LojistikRegresyon,0.822,0.764-0.873,0.0006,9.4,12.4,47.2,62.9
+GradyanArtirma (EPSS'siz),0.867,0.837-0.893,0.0011,17.0,22.5,44.9,58.4
+EPSS,0.65,0.582-0.714,0.0006,9.0,14.6,31.5,41.6
+CVSS,0.743,0.698-0.788,0.0002,2.6,1.1,9.0,20.2
