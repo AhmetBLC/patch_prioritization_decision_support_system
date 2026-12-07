@@ -109,6 +109,8 @@ print(io.groupby(["karar", "etiket"]).size())
 - Etiket (`etiket`, "30 gün içinde KEV'e girdi") karar anında bilinmez. Arayüzde yalnızca "geriye dönük doğrulama" olarak, açıkça belirtilerek gösterilir.
 - Streamlit sürüm farkları için `GENIS` sözlüğünü kullan (1.46+ `width="stretch"`, öncesi `use_container_width=True`).
 - `st.cache_resource` ile önbelleğe alınan DataFrame'leri yerinde değiştirme; önce kopya al.
+- `kds/` içindeki modülleri değiştirince çalışan Streamlit sunucusunu yeniden başlat; sunucu bu modülleri her zaman yeniden yüklemiyor.
+- Ek seçenekler (varsayılanı bildiriyle aynı): çok uzmanlı (grup) AHP, AHP sayfasındaki anahtarla açılır; uzman yargıları geometrik ortalamayla (AIJ) birleştirilir (`K.grup_matrisi`). Örnek uzmanlar kurgusaldır.
 
 ## Geliştirme fikirleri (kullanıcıyla konuşulmadı, öneri olarak sun)
 

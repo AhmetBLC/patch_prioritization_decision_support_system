@@ -161,15 +161,47 @@ def en_yakin_olcek(v: float) -> float:
     return min(OLCEK, key=lambda o: abs(np.log(o) - np.log(v)))
 
 
+BILDIRI_YARGILARI = [en_yakin_olcek(K.VARSAYILAN_AHP[i, j]) for i, j in PAIRS]
+
+# Çok uzmanlı AHP için örnek (kurgusal) uzmanlar; yargılar PAIRS sırasıyla:
+# C1-C2, C1-C3, C1-C4, C1-C5, C2-C3, C2-C4, C2-C5, C3-C4, C3-C5, C4-C5
+ORNEK_UZMANLAR = [
+    ("Uzman 1 (bildiri yazarı)", BILDIRI_YARGILARI),
+    ("Uzman 2 (SOC analisti)", [3, 3, 1, 7, 1, 1 / 3, 3, 1 / 3, 3, 7]),
+    ("Uzman 3 (sistem yöneticisi)", [2, 1 / 2, 1, 2, 1 / 3, 1 / 2, 1, 2, 3, 2]),
+]
+MAKS_UZMAN = 5
+
+
+def yargi_yukle(onek: str, degerler):
+    """Bir yargı setini (10 ikili karşılaştırma) oturuma yazar. onek: 'ahp' tek uzman, 'u0'… uzmanlar."""
+    for (i, j), v in zip(PAIRS, degerler):
+        st.session_state[f"{onek}_{i}_{j}"] = v
+        st.session_state.pop(f"_{onek}_{i}_{j}", None)
+
+
 def ahp_varsayilan():
-    for i, j in PAIRS:
-        st.session_state[f"ahp_{i}_{j}"] = en_yakin_olcek(K.VARSAYILAN_AHP[i, j])
-        st.session_state.pop(f"_ahp_{i}_{j}", None)
+    yargi_yukle("ahp", BILDIRI_YARGILARI)
 
 
-def ahp_kopyala(i, j):
-    # Kaydırıcının değerini kalıcı anahtara taşır (sayfa değişince widget durumu silinir)
-    st.session_state[f"ahp_{i}_{j}"] = st.session_state[f"_ahp_{i}_{j}"]
+def ornek_uzmanlar():
+    adlar = []
+    for u in range(MAKS_UZMAN):
+        ad, degerler = ORNEK_UZMANLAR[u] if u < len(ORNEK_UZMANLAR) else (f"Uzman {u + 1}", BILDIRI_YARGILARI)
+        yargi_yukle(f"u{u}", degerler)
+        adlar.append(ad)
+    st.session_state.uzman_adlari = adlar
+    st.session_state.uzman_sayisi = len(ORNEK_UZMANLAR)
+    st.session_state.pop("_uzman_sayisi", None)
+
+
+def kopyala(anahtar: str):
+    # Widget değerini kalıcı anahtara taşır (sayfa değişince widget durumu silinir)
+    st.session_state[anahtar] = st.session_state[f"_{anahtar}"]
+
+
+def yargi_matrisi(onek: str) -> np.ndarray:
+    return K.matris_ust_ucgenden({(i, j): st.session_state[f"{onek}_{i}_{j}"] for i, j in PAIRS})
 
 
 if "envanter" not in st.session_state:
@@ -177,10 +209,17 @@ if "envanter" not in st.session_state:
     st.session_state.env_surum = 0
 if "ahp_0_1" not in st.session_state:
     ahp_varsayilan()
+if "u0_0_1" not in st.session_state:
+    ornek_uzmanlar()
+st.session_state.setdefault("ahp_grup", False)  # varsayılan: tek uzman (bildiri)
 for k, v in zip(("kap_h", "kap_b", "kap_p"), K.VARSAYILAN_KAPASITE):
     st.session_state.setdefault(k, v)
 
-A = K.matris_ust_ucgenden({(i, j): st.session_state[f"ahp_{i}_{j}"] for i, j in PAIRS})
+UZMAN_MATRISLERI = [yargi_matrisi(f"u{u}") for u in range(st.session_state.uzman_sayisi)]
+if st.session_state.ahp_grup:
+    A = K.grup_matrisi(UZMAN_MATRISLERI)
+else:
+    A = yargi_matrisi("ahp")
 W, LMAX, CI, CR = K.ahp(A)
 W_KEY = tuple(np.round(W, 10))
 ENV_KEY = env_anahtar(st.session_state.envanter)
@@ -211,7 +250,8 @@ with st.sidebar:
         st.slider("Planlı bakım (%)", 2.0, 30.0, step=1.0, key="kap_p")
     KAP = (st.session_state.kap_h, st.session_state.kap_b, st.session_state.kap_p)
     st.divider()
-    st.caption("AHP ağırlıkları")
+    st.caption("AHP ağırlıkları" + (f" · **grup, {st.session_state.uzman_sayisi} uzman**"
+                                    if st.session_state.ahp_grup else " · tek uzman (bildiri)"))
     for ad, w in zip(K.KRITERLER, W):
         st.caption(f"{ad}: **{ondalik(w)}**")
     if CR >= 0.1:
@@ -512,22 +552,47 @@ elif sayfa == "AHP ağırlıkları":
                 "7: çok, 9: kesinlikle daha önemli). Ağırlıklar özvektör yöntemiyle hesaplanır.")
     st.caption("Kaydırıcıyı **sola** çekmek soldaki ölçütü, **sağa** çekmek sağdaki ölçütü daha önemli yapar. "
                "Etiket hangi ölçütün kaç kat önemli olduğunu gösterir (ör. “C1 3×”).")
-    sol, sag = st.columns([3, 2])
-    with sol:
+
+    def yargi_kaydiricilari(onek: str):
         for i, j in PAIRS:
             st.select_slider(
                 f"{K.KRITERLER[i]}  ↔  {K.KRITERLER[j]}",
                 options=OLCEK,
-                value=st.session_state[f"ahp_{i}_{j}"],
-                key=f"_ahp_{i}_{j}",
-                on_change=ahp_kopyala,
-                args=(i, j),
+                value=st.session_state[f"{onek}_{i}_{j}"],
+                key=f"_{onek}_{i}_{j}",
+                on_change=kopyala,
+                args=(f"{onek}_{i}_{j}",),
                 format_func=lambda v, i=i, j=j: "Eşit" if v == 1 else (
                     f"{K.KISA[i]} {v:g}×" if v > 1 else f"{K.KISA[j]} {1 / v:g}×"),
             )
-        st.button("Bildirideki yargılara dön", on_click=ahp_varsayilan)
+
+    grup = st.toggle("Çok uzmanlı (grup) AHP", value=st.session_state.ahp_grup, key="_ahp_grup",
+                     on_change=kopyala, args=("ahp_grup",),
+                     help="Açıkken birden fazla uzmanın yargıları geometrik ortalamayla birleştirilir ve bütün "
+                          "sistem grup ağırlıklarını kullanır. Kapalıyken bildirideki tek uzman yargıları geçerlidir.")
+    sol, sag = st.columns([3, 2])
+    with sol:
+        if not grup:
+            yargi_kaydiricilari("ahp")
+            st.button("Bildirideki yargılara dön", on_click=ahp_varsayilan)
+        else:
+            c1, c2 = st.columns([1, 2])
+            n = c1.number_input("Uzman sayısı", min_value=2, max_value=MAKS_UZMAN, step=1,
+                                value=st.session_state.uzman_sayisi, key="_uzman_sayisi",
+                                on_change=kopyala, args=("uzman_sayisi",))
+            c2.button("Örnek uzmanları yükle", on_click=ornek_uzmanlar,
+                      help="Üç kurgusal uzman: bildiri yazarı, SOC analisti, sistem yöneticisi.")
+            adlar = st.session_state.uzman_adlari
+            for u, sekme in enumerate(st.tabs(adlar[:n])):
+                with sekme:
+                    cr_u = K.ahp(UZMAN_MATRISLERI[u])[3] if u < len(UZMAN_MATRISLERI) else None
+                    if cr_u is not None:
+                        (st.caption if cr_u < 0.1 else st.warning)(
+                            f"Bu uzmanın tutarlılık oranı CR = {ondalik(cr_u, 4)}"
+                            + ("" if cr_u < 0.1 else " ≥ 0,1: yargılar tutarsız, gözden geçirilmeli."))
+                    yargi_kaydiricilari(f"u{u}")
     with sag:
-        st.subheader("Ağırlıklar")
+        st.subheader("Grup ağırlıkları" if grup else "Ağırlıklar")
         cubuk_grafik(pd.Series(W, index=[f"{k} {a}" for k, a in zip(K.KISA, K.KRITERLER)]),
                      "#E8A33D", "Ağırlık", ".3f", 230)
         c = st.columns(3)
@@ -538,8 +603,36 @@ elif sayfa == "AHP ağırlıkları":
             st.success("CR < 0,1: karşılaştırmalar tutarlı.")
         else:
             st.error("CR ≥ 0,1: karşılaştırmalar tutarsız. Yargıları gözden geçirin; ağırlıklar yine de uygulanıyor.")
-        st.caption("Karşılaştırma matrisi")
+        st.caption("Grup karşılaştırma matrisi (yargıların geometrik ortalaması)" if grup
+                   else "Karşılaştırma matrisi")
         st.dataframe(tr_tablo(pd.DataFrame(A, index=K.KISA, columns=K.KISA)), **GENIS)
+
+    if grup:
+        st.subheader("Uzmanlar ve grup karşılaştırması")
+        st.caption("Grup matrisi, her ikili karşılaştırmada uzman yargılarının geometrik ortalamasıdır "
+                   "(AIJ yöntemi, Saaty ve Aczél 1983). Bu yöntem karşılıklılığı korur; grup matrisinin "
+                   "tutarlılığı ayrıca kontrol edilir. Bildiri satırı karşılaştırma içindir.")
+        satirlar = []
+        for ad, M in zip(st.session_state.uzman_adlari, UZMAN_MATRISLERI):
+            w_u, _, _, cr_u = K.ahp(M)
+            satirlar.append((ad, *w_u, cr_u))
+        satirlar.append(("Grup (geometrik ortalama)", *W, CR))
+        w_b, _, _, cr_b = K.ahp(K.VARSAYILAN_AHP)
+        satirlar.append(("Bildiri (tek uzman)", *w_b, cr_b))
+        tablo = pd.DataFrame(satirlar, columns=["Uzman", *[f"{k} {a}" for k, a in zip(K.KISA, K.KRITERLER)], "CR"])
+        st.dataframe(tr_tablo(tablo, {"CR": 4}), hide_index=True, **GENIS)
+
+        uzun = tablo.drop(columns="CR").melt("Uzman", var_name="Ölçüt", value_name="Ağırlık")
+        kisiler = tablo.Uzman.tolist()
+        renkler = ["#6B9BD1", "#7C9A6B", "#B8B2A6", "#8E7CC3", "#D4A5A5"][:len(kisiler) - 2] + ["#C2410C", "#14213D"]
+        g = alt.Chart(uzun).mark_bar().encode(
+            y=alt.Y("Ölçüt:N", sort=list(tablo.columns[1:-1]), title=None),
+            yOffset=alt.YOffset("Uzman:N", sort=kisiler),
+            x=alt.X("Ağırlık:Q"),
+            color=alt.Color("Uzman:N", sort=kisiler, scale=alt.Scale(domain=kisiler, range=renkler)),
+            tooltip=["Uzman:N", "Ölçüt:N", alt.Tooltip("Ağırlık:Q", format=".3f")],
+        )
+        grafik_goster(g, 90 * len(K.KRITERLER))
 
 # ----------------------------------------------------------------------
 elif sayfa == "Duyarlılık analizi":
@@ -663,7 +756,7 @@ Ahmet Balcı, Doç. Dr. Cemal Aktürk · Gaziantep İslam Bilim ve Teknoloji Ün
 **Yöntem**
 1. *Aylık anlık görüntü:* her ayın 1'inde o gün KEV'de olmayan CVE'ler alınır; özellikler yalnızca o günün bilgisiyle üretilir.
 2. *İstismar tahmini:* Gradient Boosting modeli (test ROC-AUC 0,875; EPSS 0,650; CVSS 0,743).
-3. *Karar katmanı:* beş ölçüt AHP ile ağırlıklandırılır (CR = 0,004), SAW ile puanlanır.
+3. *Karar katmanı:* beş ölçüt AHP ile ağırlıklandırılır (CR = 0,004), SAW ile puanlanır. İsteğe bağlı olarak AHP ağırlıkları sayfasında birden fazla uzmanın yargıları geometrik ortalamayla birleştirilebilir (grup AHP); varsayılan bildirideki tek uzman yargılarıdır.
 4. *Karar:* puanlar ay içinde sıralanır; ilk %1 Hemen yamala, sonraki %4 Bu hafta, sonraki %10 Planlı bakım, kalanı Kabul et ve izle. KEV'deki açıklar doğrudan Hemen yamala alır.
 
 **Test dönemi:** Temmuz 2024 – Şubat 2025 · 1.422.323 CVE × ay gözlemi · 89 istismar

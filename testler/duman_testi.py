@@ -15,12 +15,15 @@ SAYFALAR = ["Genel bakış", "Karar listesi", "Açık detayı", "Yeni açık de�
             "AHP ağırlıkları", "Duyarlılık analizi", "Yöntem karşılaştırması", "Hakkında"]
 sonuc = []
 st = None
-for sayfa in SAYFALAR:
+# Önce bütün sayfalar varsayılan (tek uzman) ayarla, sonra iki sayfa çok uzmanlı (grup) AHP ile çalışır
+CALISMALAR = [(s, False) for s in SAYFALAR] + [("AHP ağırlıkları", True), ("Genel bakış", True)]
+for sayfa, grup in CALISMALAR:
     os.environ["SAYFA"] = sayfa
     if st is None:
         st = importlib.import_module("sahte_streamlit")
         sys.modules["streamlit"] = st
     st.SAYFA = sayfa
+    st.session_state["ahp_grup"] = grup
     st.LOG.clear()
     t = time.time()
     try:
@@ -31,6 +34,6 @@ for sayfa in SAYFALAR:
     except Exception:
         durum = "HATA\n" + traceback.format_exc()
     hatalar = [x for x in st.LOG if x[0] in ("error", "warning")]
-    sonuc.append((sayfa, durum, round(time.time() - t, 1), len(st.LOG), hatalar[:3]))
+    sonuc.append((sayfa + (" [grup AHP]" if grup else ""), durum, round(time.time() - t, 1), len(st.LOG), hatalar[:3]))
 for s in sonuc:
     print(s[0], "|", s[1], "|", s[2], "sn |", s[3], "çağrı", "|", s[4] if s[4] else "")

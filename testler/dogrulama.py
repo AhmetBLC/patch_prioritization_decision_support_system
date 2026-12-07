@@ -99,6 +99,12 @@ kontrol("CVSS ROC-AUC", round(auc(t.etiket, t.cvss_skor.fillna(0)), 3), 0.743)
 yak = sum(g.nlargest(int(len(g) * 0.01), "ml_olasilik").etiket.sum() for _, g in t.groupby("anlik_goruntu"))
 kontrol("İlk %1'de kapsama", round(100 * yak / t.etiket.sum(), 1), 36.0)
 
+# Grup AHP (ek seçenek): tek uzmanlı grup bildirinin ağırlıklarını aynen vermeli
+w_grup, *_ = K.ahp(K.grup_matrisi([K.VARSAYILAN_AHP]))
+kontrol("Grup AHP (1 uzman) = bildiri ağırlıkları", bool(np.allclose(w_grup, w)), True)
+kontrol("Grup AHP (aynı 3 uzman) = bildiri ağırlıkları",
+        bool(np.allclose(K.ahp(K.grup_matrisi([K.VARSAYILAN_AHP] * 3))[0], w)), True)
+
 print()
 print("SONUÇ:", "Bütün sayılar bildiriyle aynı." if not hatalar else f"{len(hatalar)} HATA: {hatalar}")
 sys.exit(1 if hatalar else 0)

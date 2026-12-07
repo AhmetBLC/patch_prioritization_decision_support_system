@@ -65,6 +65,13 @@ def ahp(A: np.ndarray):
     return w, lmax, ci, cr
 
 
+def grup_matrisi(matrisler) -> np.ndarray:
+    """Birden fazla uzmanın karşılaştırma matrislerini bireysel yargıların geometrik ortalamasıyla
+    (AIJ) birleştirir. Sonuç yine karşılıklı (reciprocal) bir matristir."""
+    M = np.array([np.asarray(m, float) for m in matrisler])
+    return np.exp(np.log(M).mean(axis=0))
+
+
 def matris_ust_ucgenden(degerler: dict) -> np.ndarray:
     """{(i, j): a_ij} (i<j) sözlüğünden karşılıklı (reciprocal) matris kurar."""
     n = len(KRITERLER)
