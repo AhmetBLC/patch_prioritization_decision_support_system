@@ -161,7 +161,11 @@ def button(label, on_click=None, **k):
 
 
 def form_submit_button(label, **k): return FORM_GONDER
-def download_button(label, data, **k): _kayit("download", label, len(data))
+def download_button(label, data, **k):
+    if callable(data):  # tembel indirme: dosyayı gerçekten üretip boyutuna bak
+        data = data()
+    assert len(data) > 0, label
+    _kayit("download", label, len(data))
 def link_button(label, url, **k): _kayit("link", url)
 
 

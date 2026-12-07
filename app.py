@@ -11,6 +11,7 @@ import pandas as pd
 import streamlit as st
 
 from kds import karar as K
+from kds import rapor as R
 from kds.model import IstismarModeli, cvss_coz
 
 st.set_page_config(page_title="Yama Önceliklendirme KDS", page_icon="🛡", layout="wide")
@@ -151,6 +152,24 @@ def efor_egrisi(env_key: tuple, w_key: tuple) -> pd.DataFrame:
     return df
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def rapor_dosyasi(tur: str, env_key: tuple, w_key: tuple, kapasite: tuple, ay: str, cr: float, ahp_modu: str) -> bytes:
+    """Seçilen ayın Excel ('excel') ya da PDF ('pdf') raporu. Aynı ayarlarla ikinci kez hızlı gelir."""
+    io_ay = puanli(env_key, w_key, kapasite)
+    io_ay = io_ay[io_ay.anlik_goruntu == ay]
+    r = R.rapor_verisi(io_ay, int((cve_verisi().anlik_goruntu == ay).sum()), ay, np.array(w_key), cr,
+                       kapasite, ahp_modu)
+    return R.excel_raporu(r) if tur == "excel" else R.pdf_raporu(r)
+
+
+# Yeni Streamlit sürümleri indirme verisini düğmeye basılınca üretebilir (sayfa her yenilendiğinde değil)
+try:
+    from streamlit.elements.widgets.button import DownloadButtonDataType as _IndirmeTuru
+    TEMBEL_INDIRME = "Callable" in str(_IndirmeTuru)
+except ImportError:
+    TEMBEL_INDIRME = False
+
+
 # ======================================================================
 # Oturum durumu
 PAIRS = [(i, j) for i in range(5) for j in range(i + 1, 5)]
@@ -221,6 +240,7 @@ if st.session_state.ahp_grup:
 else:
     A = yargi_matrisi("ahp")
 W, LMAX, CI, CR = K.ahp(A)
+AHP_MODU = f"Grup ({st.session_state.uzman_sayisi} uzman)" if st.session_state.ahp_grup else "Tek uzman (bildiri)"
 W_KEY = tuple(np.round(W, 10))
 ENV_KEY = env_anahtar(st.session_state.envanter)
 
@@ -324,6 +344,20 @@ if sayfa == "Genel bakış":
         with col:
             st.markdown(karar_rozeti(k), unsafe_allow_html=True)
             st.metric(f"SSVC: {K.SSVC[k]}", f"{int(say.get(k, 0)):,}".replace(",", "."), label_visibility="visible")
+
+    st.markdown("**Bu ayın raporu:** özet, karar listesi, varlıklar ve ağırlıklar (Excel) · "
+                "tek sayfalık yönetici özeti (PDF)")
+    c = st.columns([1, 1, 3])
+    ad = f"yama_karar_raporu_{ay[:7]}"
+    argumanlar = (ENV_KEY, W_KEY, KAP, ay, float(CR), AHP_MODU)
+    for col, tur, etiket, uzanti, mime in [
+        (c[0], "excel", "Excel raporu indir", "xlsx",
+         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+        (c[1], "pdf", "PDF raporu indir", "pdf", "application/pdf"),
+    ]:
+        veri = (lambda t=tur: rapor_dosyasi(t, *argumanlar)) if TEMBEL_INDIRME else rapor_dosyasi(tur, *argumanlar)
+        ek = {"icon": ":material/download:", "on_click": "ignore"} if _surum(st.__version__) >= (1, 46) else {}
+        col.download_button(etiket, veri, file_name=f"{ad}.{uzanti}", mime=mime, **ek)
 
     st.subheader("Bu ay en acil 15 iş öğesi")
     karar_tablosu_goster(IO_AY.nsmallest(15, "sira"), False, height=tablo_yuksekligi(15))

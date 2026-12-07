@@ -39,6 +39,8 @@ Kurumun önünde binlerce açık (CVE) varken hangisinin önce yamalanacağına 
 ```
 app.py                      Streamlit arayüzü (9 sayfa, kenar çubuğundan seçilir)
 kds/karar.py                Envanter, AHP, iş öğeleri, SAW/TOPSIS, karar, duyarlılık, kapsama
+kds/rapor.py                Aylık karar raporu: Excel (openpyxl) ve PDF (fpdf2); Genel bakış sayfasından indirilir
+ornek_cikti/                Şubat 2025 için örnek Excel ve PDF raporu
 kds/model.py                İstismar modeli (numpy ile ağaç yürütme) + CVSS v3.1 hesaplayıcı
 model/istismar_modeli.npz   47 ağaçlık model, sklearn'den bağımsız; model_bilgi.json özellik listesi
 veri/cve_aylik.csv.gz       Uygulamanın verisi: test dönemi, CVE × ay, ml_olasilik dahil
