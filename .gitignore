@@ -5,3 +5,9 @@ venv/
 .ipynb_checkpoints/
 .DS_Store
 .claude/
+
+# GitHub'a gitmeyen dosyalar (telif / kişisel bilgi)
+bildiri/kaynaklar_pdf/
+bildiri/icpar_ingilizce/Copyright_Transfer_Form.docx
+bildiri/icpar_ingilizce/ICPAR_ENGLISH_Template.docx
+bildiri/icpar_ingilizce/ICPAR_English_abstract_template.docx
