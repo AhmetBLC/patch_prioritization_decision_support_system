@@ -2,8 +2,11 @@
 
 Çalıştırma:  streamlit run app.py
 """
+import hashlib
+import io
 import re
 from datetime import date
+from pathlib import Path
 
 import altair as alt
 import numpy as np
@@ -12,6 +15,7 @@ import streamlit as st
 
 from kds import karar as K
 from kds import rapor as R
+from kds import tarama as TR
 from kds.model import IstismarModeli, cvss_coz
 
 st.set_page_config(page_title="Yama Önceliklendirme KDS", page_icon="🛡", layout="wide")
@@ -129,10 +133,10 @@ def is_ogeleri(env_key: tuple) -> pd.DataFrame:
 
 @st.cache_resource(show_spinner="Kararlar hesaplanıyor…", max_entries=8)
 def puanli(env_key: tuple, w_key: tuple, kapasite: tuple) -> pd.DataFrame:
-    io = is_ogeleri(env_key)
-    if io.empty:
-        return io
-    return K.puanla(io, np.array(w_key), kapasite)
+    ogeler = is_ogeleri(env_key)
+    if ogeler.empty:
+        return ogeler
+    return K.puanla(ogeler, np.array(w_key), kapasite)
 
 
 @st.cache_resource(show_spinner="Stratejiler karşılaştırılıyor…", max_entries=4)
@@ -150,6 +154,11 @@ def efor_egrisi(env_key: tuple, w_key: tuple) -> pd.DataFrame:
     df = pd.DataFrame(rows, index=eforlar)
     df.index.name = "Efor (%)"
     return df
+
+
+@st.cache_resource(show_spinner=False)
+def kev_verisi() -> pd.DataFrame:
+    return TR.kev_yukle()
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
@@ -253,7 +262,8 @@ with st.sidebar:
     st.markdown("### Yama Önceliklendirme KDS")
     sayfa = st.radio(
         "Sayfa",
-        ["Genel bakış", "Karar listesi", "Açık detayı", "Yeni açık değerlendir", "Varlık envanteri",
+        ["Genel bakış", "Karar listesi", "Açık detayı", "Yeni açık değerlendir", "Tarama dosyası yükle",
+         "Varlık envanteri",
          "AHP ağırlıkları", "Duyarlılık analizi", "Yöntem karşılaştırması", "Hakkında"],
         label_visibility="collapsed",
     )
@@ -525,6 +535,94 @@ elif sayfa == "Yeni açık değerlendir":
                 c2.markdown(f"**{varlik}** · {neden}" +
                             (f" · puan {ondalik(skor, 4)} · sıra {sira}" if skor is not None else ""))
         st.caption("Not: EPSS yüzdeliği, seçilen aydaki EPSS dağılımından yaklaşık olarak hesaplanır.")
+
+# ----------------------------------------------------------------------
+elif sayfa == "Tarama dosyası yükle":
+    st.title("Tarama dosyası yükle")
+    st.markdown(
+        "Zafiyet tarayıcısının çıktısını yükleyin; dosyadaki açıklar **seçilen ayın** verisiyle ve aynı yöntemle "
+        "karara bağlanır. Kabul edilen biçimler:\n"
+        "- **Nessus CSV** (CVE ve Host sütunları), **OpenVAS CSV** (CVEs ve IP/Hostname sütunları)\n"
+        "- **CVE listesi** (.txt/.csv): her satırda bir CVE, isterseniz yanında varlık adı "
+        "(ör. `CVE-2024-40766, VPN / uzak erişim geçidi`)")
+    ORNEKLER = {"Nessus taraması (örnek)": "nessus_ornek.csv", "CVE listesi (örnek)": "cve_listesi_ornek.txt"}
+    c1, c2 = st.columns([3, 2])
+    yuklenen = c1.file_uploader("Dosya seçin", type=["csv", "txt"])
+    ornek = c2.selectbox("Dosya yüklemezseniz kullanılacak örnek", list(ORNEKLER),
+                         help="Örnek dosyalar proje klasöründeki ornek_tarama/ içindedir.")
+    if yuklenen is not None:
+        icerik, dosya_adi = yuklenen.getvalue(), yuklenen.name
+    else:
+        icerik = (Path(__file__).parent / "ornek_tarama" / ORNEKLER[ornek]).read_bytes()
+        dosya_adi = ORNEKLER[ornek]
+    liste, bicim = TR.dosya_oku(icerik)
+    st.caption(f"**{dosya_adi}** · tanınan biçim: {bicim} · {tam(liste.cve_id.nunique())} farklı CVE, "
+               f"{tam(len(liste))} CVE × kaynak satırı")
+    if liste.empty:
+        st.warning("Dosyada CVE numarası (CVE-YYYY-NNNN) bulunamadı.")
+        st.stop()
+
+    # 1) Kaynak (makine) → varlık ataması
+    st.subheader("1. Makineleri varlıklara atayın")
+    st.caption(f"“{TR.URETICIYE_GORE}” seçilirse açık, üreticisi eşleşen bütün envanter varlıklarına bağlanır "
+               "(sistemin varsayılan eşlemesi). Bir varlık seçerseniz o makinedeki açıklar doğrudan o varlığa "
+               "bağlanır. Adı envanterdeki bir varlıkla aynı olan kaynaklar otomatik atanır.")
+    imza = hashlib.md5(icerik).hexdigest()[:12]  # aynı dosya için atamalar hatırlanır
+    kayit = f"tarama_esl_{imza}"
+    if kayit not in st.session_state:
+        esl0 = TR.varsayilan_eslestirme(liste.kaynak.unique(), st.session_state.envanter)
+        st.session_state[kayit] = pd.DataFrame({
+            "Kaynak": list(esl0),
+            "CVE sayısı": [int((liste.kaynak == k).sum()) for k in esl0],
+            "Varlık": list(esl0.values()),
+        })
+    secenekler = [TR.URETICIYE_GORE] + K.envanteri_temizle(st.session_state.envanter).varlik.tolist()
+    esl_tablo = st.data_editor(
+        st.session_state[kayit].assign(Kaynak=lambda d: d.Kaynak.replace("", "(belirtilmemiş)")),
+        key=f"_esl_{imza}", hide_index=True, **GENIS, disabled=["Kaynak", "CVE sayısı"],
+        column_config={"Varlık": st.column_config.SelectboxColumn("Varlık", options=secenekler, required=True,
+                                                                   width="large")},
+    )
+    esl_tablo = pd.DataFrame(esl_tablo).assign(Kaynak=lambda d: d.Kaynak.replace("(belirtilmemiş)", ""))
+    st.session_state[kayit] = esl_tablo
+    eslestirme = dict(zip(esl_tablo.Kaynak, esl_tablo.Varlık))
+
+    # 2) Değerlendirme
+    sonuc, disarida = TR.degerlendir(liste, eslestirme, cve, ay, IO_AY, st.session_state.envanter, W, KAP,
+                                     kev_verisi())
+    st.subheader(f"2. Kararlar ({ay_etiketi(ay)} anlık görüntüsüne göre)")
+    c = st.columns(4)
+    c[0].metric("Değerlendirilen iş öğesi", tam(len(sonuc)))
+    c[1].metric("Etkilenen varlık", tam(sonuc["Varlık"].nunique()) if len(sonuc) else "0")
+    c[2].metric("O tarihte KEV'de", tam(sonuc["Eşleşme"].str.contains("KEV").sum()) if len(sonuc) else "0")
+    c[3].metric("Değerlendirilemeyen", tam(len(disarida)))
+    if len(sonuc):
+        say = sonuc.Karar.value_counts()
+        c = st.columns(4)
+        for col, k in zip(c, K.KARARLAR):
+            with col:
+                st.markdown(karar_rozeti(k), unsafe_allow_html=True)
+                st.metric(f"SSVC: {K.SSVC[k]}", tam(say.get(k, 0)))
+        st.dataframe(tr_tablo(sonuc, {"KDS puanı": 4, "Ay içindeki sıra": 0, "İstismar olasılığı": 5, "CVSS": 1,
+                                      "EPSS": 5}), hide_index=True, **GENIS,
+                     height=min(tablo_yuksekligi(len(sonuc)), 600))
+        st.caption("Bir CVE × varlık çifti bu ayın iş öğeleri arasında zaten varsa puanı ve kararı Karar listesindekiyle "
+                   "aynıdır; yoksa aynı AHP-SAW puanıyla ayın sıralamasına yerleştirilir. O tarihte CISA KEV "
+                   "kataloğunda olan açıklar kural gereği doğrudan Hemen yamala alır (puanı yoktur).")
+        c1, c2, _ = st.columns([1, 1, 3])
+        c1.download_button("CSV olarak indir",
+                           sonuc.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
+                           file_name=f"tarama_kararlari_{ay[:7]}.csv", mime="text/csv")
+        tampon = io.BytesIO()
+        with pd.ExcelWriter(tampon, engine="openpyxl") as yazici:
+            sonuc.to_excel(yazici, sheet_name="Kararlar", index=False)
+            disarida.to_excel(yazici, sheet_name="Değerlendirilemeyen", index=False)
+        c2.download_button("Excel olarak indir", tampon.getvalue(), file_name=f"tarama_kararlari_{ay[:7]}.xlsx",
+                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    if len(disarida):
+        st.subheader("Değerlendirilemeyen açıklar")
+        st.dataframe(disarida.assign(Kaynak=disarida.Kaynak.replace("", "(belirtilmemiş)")), hide_index=True,
+                     **GENIS)
 
 # ----------------------------------------------------------------------
 elif sayfa == "Varlık envanteri":

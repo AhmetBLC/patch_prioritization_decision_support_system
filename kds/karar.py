@@ -166,6 +166,21 @@ def puanla(io: pd.DataFrame, w: np.ndarray, kapasite=VARSAYILAN_KAPASITE, yontem
     return io
 
 
+def ek_ogeleri_puanla(io_ay: pd.DataFrame, yeni: pd.DataFrame, w: np.ndarray, kapasite=VARSAYILAN_KAPASITE):
+    """Ayın iş öğelerini DEĞİŞTİRMEDEN yeni öğeleri o ayın sıralamasına yerleştirip karara bağlar
+    ('Yeni açık değerlendir' ile aynı mantık). Döner: puan, ay içindeki sıra, karar."""
+    taban = io_ay[SUTUNLAR].to_numpy(float)
+    Y = yeni[SUTUNLAR].to_numpy(float)
+    s = normalize(np.vstack([taban, Y])) @ w
+    st, sy = s[:len(taban)], s[len(taban):]
+    artan = np.sort(st)
+    sira = len(st) - np.searchsorted(artan, sy, side="right") + 1  # kendinden yüksek puanlı öğe sayısı + 1
+    oran = sira / (len(st) + 1)
+    e = esikler(kapasite)
+    karar = np.select([oran <= e[0], oran <= e[1], oran <= e[2]], KARARLAR[:3], KARARLAR[3])
+    return sy, sira, karar
+
+
 def katkilar(io_ay: pd.DataFrame, w: np.ndarray) -> pd.DataFrame:
     """SAW puanının ölçütlere ayrıştırılması (aynı ay içindeki normalizasyonla)."""
     N = normalize(io_ay[SUTUNLAR].to_numpy(float))

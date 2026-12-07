@@ -1,0 +1,20 @@
+Plugin ID,CVE,CVSS v3.0 Base Score,Risk,Host,Protocol,Port,Name
+19506,,,None,vpn-gw01.kurum.local,tcp,0,Nessus Scan Information
+900101,CVE-2022-39952,9.8,Critical,vpn-gw01.kurum.local,tcp,443,Fortinet security update required
+900102,CVE-2023-34993,9.8,Critical,vpn-gw01.kurum.local,tcp,443,Fortinet security update required
+900201,CVE-2021-21351,9.1,Critical,web01.kurum.local,tcp,443,Web application component update required
+900202,CVE-2016-3082,9.8,Critical,web01.kurum.local,tcp,443,Web application component update required
+900203,CVE-2025-30065,10.0,Critical,web01.kurum.local,tcp,443,Apache component update required
+900301,CVE-2024-49038,9.6,Critical,dc01.kurum.local,tcp,445,Microsoft Windows security update required
+900302,CVE-2024-35250,7.8,High,dc01.kurum.local,tcp,445,Microsoft Windows security update required
+900303,CVE-2023-36876,7.1,High,dc01.kurum.local,tcp,445,Microsoft Windows security update required
+900311,CVE-2024-38219,9.0,Critical,fs01.kurum.local,tcp,445,Microsoft Windows security update required
+900312,CVE-2022-37987,7.8,High,fs01.kurum.local,tcp,445,Microsoft Windows security update required
+900302,CVE-2024-35250,7.8,High,fs01.kurum.local,tcp,445,Microsoft Windows security update required
+900401,CVE-2024-50154,7.0,High,app-lnx03.kurum.local,tcp,22,Linux kernel update required
+900402,CVE-2023-38200,7.5,High,app-lnx03.kurum.local,tcp,22,Linux package update required
+900501,CVE-2023-34039,9.8,Critical,esxi01.kurum.local,tcp,443,VMware security update required
+900601,CVE-2024-39397,9.0,Critical,ws-ik-014.kurum.local,tcp,0,Desktop application update required
+900602,CVE-2024-47438,5.5,Medium,ws-ik-014.kurum.local,tcp,0,Desktop application update required
+900701,CVE-2020-2883,9.8,Critical,db01.kurum.local,tcp,7001,Oracle security update required
+900801,CVE-2015-8753,9.1,Critical,erp01.kurum.local,tcp,3200,SAP security update required

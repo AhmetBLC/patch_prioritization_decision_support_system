@@ -1,0 +1,8 @@
+CVE-2022-39952, VPN / uzak erişim geçidi
+CVE-2024-35250, Windows sunucular ve AD
+CVE-2024-38219, Windows sunucular ve AD
+CVE-2024-50154, Linux uygulama sunucuları
+CVE-2023-34039, Sanallaştırma altyapısı
+CVE-2015-8753, Kurumsal veritabanı
+CVE-2021-21351
+CVE-2025-30065
