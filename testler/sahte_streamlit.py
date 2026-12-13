@@ -117,9 +117,11 @@ def altair_chart(chart, **k):
 components = types.SimpleNamespace(v1=types.SimpleNamespace(html=lambda *a, **k: _kayit("html", *a)))
 
 
-def radio(label, options, **k):
-    assert SAYFA in options, SAYFA
-    return SAYFA
+def radio(label, options, key=None, **k):
+    # Sayfa menüsü iki radyodan oluşur; seçili sayfa session_state["sayfa"]'dan okunur
+    if key is not None and key in session_state:
+        return session_state[key]
+    return options[0]
 
 
 def selectbox(label, options, index=0, **k):

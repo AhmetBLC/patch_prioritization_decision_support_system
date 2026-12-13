@@ -22,6 +22,12 @@ from kds.model import IstismarModeli, cvss_coz
 st.set_page_config(page_title="Yama Önceliklendirme KDS", page_icon="🛡", layout="wide")
 
 KARAR_RENK = {"Hemen yamala": "#9A3412", "Bu hafta": "#E8A33D", "Planlı bakım": "#6B9BD1", "Kabul et ve izle": "#B8B2A6"}
+# Arayüzde kullanılan sade dil: kararların ne anlama geldiği ve ölçütlerin günlük adları
+KARAR_ACIKLAMA = {"Hemen yamala": "En kısa sürede, beklemeden",
+                  "Bu hafta": "Bu hafta içinde yamalanmalı",
+                  "Planlı bakım": "Bir sonraki planlı bakımda",
+                  "Kabul et ve izle": "Şimdilik bekleyebilir, izlenir"}
+SADE_KRITER = ["Saldırı riski", "Hasar büyüklüğü (CVSS)", "Sistemin önemi", "İnternete açıklık", "Yama zorluğu"]
 AY_ADI = {1: "Ocak", 2: "Şubat", 3: "Mart", 4: "Nisan", 5: "Mayıs", 6: "Haziran", 7: "Temmuz",
           8: "Ağustos", 9: "Eylül", 10: "Ekim", 11: "Kasım", 12: "Aralık"}
 
@@ -66,12 +72,12 @@ def tr_tablo(df: pd.DataFrame, basamak: dict | None = None, varsayilan: int = 3)
     ondalikli = [c for c in df.columns if pd.api.types.is_float_dtype(df[c])]
     tamsayi = [c for c in df.columns if pd.api.types.is_integer_dtype(df[c])]
     if ondalikli:
-        s = s.format(precision=varsayilan, decimal=",", thousands=".", na_rep="", subset=ondalikli)
+        s = s.format(precision=varsayilan, decimal=",", thousands=".", na_rep="—", subset=ondalikli)
     if tamsayi:
         s = s.format(thousands=".", subset=tamsayi)
     for c, b in (basamak or {}).items():
         if c in df.columns:
-            s = s.format(precision=b, decimal=",", thousands=".", na_rep="", subset=[c])
+            s = s.format(precision=b, decimal=",", thousands=".", na_rep="—", subset=[c])
     return s
 
 
@@ -281,40 +287,65 @@ AYLAR = sorted(cve.anlik_goruntu.unique())
 
 # ======================================================================
 # Kenar çubuğu
+# Sayfalar iki grupta: günlük kullanım ve (hoca / akademik okuyucu için) yöntem ve doğrulama.
+# Sözlük: iç ad (kodda kullanılan) → menüde görünen ad
+KULLANIM = {"Genel bakış": "Ana sayfa", "Karar listesi": "Yapılacaklar listesi", "Açık detayı": "Bir açığı incele",
+            "Tarama dosyası yükle": "Tarama dosyası yükle", "Varlık envanteri": "Sistemlerim"}
+YONTEM = {"Yöntem karşılaştırması": "Yöntem karşılaştırması", "AHP ağırlıkları": "Ölçüt ağırlıkları (AHP)",
+          "Duyarlılık analizi": "Duyarlılık analizi", "Yeni açık değerlendir": "Elle açık gir (CVSS)",
+          "Canlı veri": "Güncel veri (internetten)", "Hakkında": "Proje hakkında"}
+st.session_state.setdefault("sayfa", "Genel bakış")
+
+
+def menu_sec(anahtar: str, sozluk: dict, diger: str):
+    """İki menüden birinde seçim yapılınca sayfayı değiştirir, öbür menünün seçimini kaldırır."""
+    secim = st.session_state[anahtar]
+    if secim is not None:
+        st.session_state.sayfa = {v: k for k, v in sozluk.items()}[secim]
+        st.session_state[diger] = None
+
+
+for _anahtar, _sozluk in (("_menu_k", KULLANIM), ("_menu_y", YONTEM)):
+    if _anahtar not in st.session_state:
+        st.session_state[_anahtar] = _sozluk.get(st.session_state.sayfa)
+
 with st.sidebar:
-    st.markdown("### Yama Önceliklendirme KDS")
-    sayfa = st.radio(
-        "Sayfa",
-        ["Genel bakış", "Karar listesi", "Açık detayı", "Yeni açık değerlendir", "Tarama dosyası yükle",
-         "Canlı veri", "Varlık envanteri",
-         "AHP ağırlıkları", "Duyarlılık analizi", "Yöntem karşılaştırması", "Hakkında"],
-        label_visibility="collapsed",
-    )
+    st.markdown("### 🛡 Yama Önceliklendirme")
+    st.caption("Hangi güvenlik açığını önce kapatmalıyım?")
+    st.markdown("**Kullanım**")
+    st.radio("Kullanım", list(KULLANIM.values()), key="_menu_k", on_change=menu_sec,
+             args=("_menu_k", KULLANIM, "_menu_y"), label_visibility="collapsed")
+    st.markdown("**Yöntem ve doğrulama**")
+    st.radio("Yöntem ve doğrulama", list(YONTEM.values()), key="_menu_y", on_change=menu_sec,
+             args=("_menu_y", YONTEM, "_menu_k"), label_visibility="collapsed")
+    sayfa = st.session_state.sayfa
     # Sayfa değişti mi? (Streamlit kaydırma konumunu korur; dosyanın sonunda en üste kaydırılır)
     SAYFA_DEGISTI = st.session_state.get("_son_sayfa", sayfa) != sayfa
     st.session_state._son_sayfa = sayfa
     st.divider()
-    ay = st.selectbox("Anlık görüntü (ayın 1'i)", AYLAR, index=len(AYLAR) - 1, format_func=ay_etiketi)
+    ay = st.selectbox("Hangi ay?", AYLAR, index=len(AYLAR) - 1, format_func=ay_etiketi,
+                      help="Uygulama geçmiş veriyle çalışır: Temmuz 2024 – Şubat 2025 arasındaki 8 ayın her birinin "
+                           "1'inde bilinen açıklar. Sistemin doğruluğu bu dönemde test edildi.")
     if sayfa == "Canlı veri":
-        st.caption("Canlı veri sayfası bu ay seçimini kullanmaz; günü sayfanın kendisinde seçin.")
-    with st.expander("Aylık yama kapasitesi", expanded=False):
-        st.caption("İş öğelerinin yüzde kaçı her kategoriye girsin? Varsayılan toplam %15, "
-                   "kurumların aylık ortalama kapatma oranına (%15,5) dayanır.")
-        st.slider("Hemen yamala (%)", 0.5, 5.0, step=0.5, key="kap_h")
-        st.slider("Bu hafta (%)", 1.0, 10.0, step=0.5, key="kap_b")
-        st.slider("Planlı bakım (%)", 2.0, 30.0, step=1.0, key="kap_p")
+        st.caption("Güncel veri sayfası bu ay seçimini kullanmaz; günü sayfanın kendisinde seçin.")
+    with st.expander("Ayda ne kadar iş yapabiliyoruz?", expanded=False):
+        st.caption("Ekibin bir ayda yapabileceği işin, bütün işlere oranı. Varsayılan toplam %15: kurumlar ayda "
+                   "açıklarının ortalama %15,5'ini kapatabiliyor.")
+        st.slider("Hemen yamala (işlerin %'si)", 0.5, 5.0, step=0.5, key="kap_h")
+        st.slider("Bu hafta (işlerin %'si)", 1.0, 10.0, step=0.5, key="kap_b")
+        st.slider("Planlı bakım (işlerin %'si)", 2.0, 30.0, step=1.0, key="kap_p")
     KAP = (st.session_state.kap_h, st.session_state.kap_b, st.session_state.kap_p)
-    st.divider()
-    st.caption("AHP ağırlıkları" + (f" · **grup, {st.session_state.uzman_sayisi} uzman**"
-                                    if st.session_state.ahp_grup else " · tek uzman (bildiri)"))
-    for ad, w in zip(K.KRITERLER, W):
-        st.caption(f"{ad}: **{ondalik(w)}**")
+    with st.expander("Etkenlerin önemi (AHP)", expanded=False):
+        st.caption("Öncelik puanında her etkenin payı" + (f" · grup, {st.session_state.uzman_sayisi} uzman"
+                                                          if st.session_state.ahp_grup else " · bildirideki değerler"))
+        for ad, w in zip(SADE_KRITER, W):
+            st.caption(f"{ad}: **{yuzde(100 * w)}**")
     if CR >= 0.1:
-        st.warning(f"CR = {CR:.3f} ≥ 0,1: yargılar tutarsız.")
+        st.warning(f"AHP karşılaştırmaları tutarsız (CR = {ondalik(CR)} ≥ 0,1).")
 
 IO = puanli(ENV_KEY, W_KEY, KAP)
 if IO.empty:
-    st.error("Envanterdeki üreticilerle eşleşen hiçbir CVE yok. Varlık envanteri sayfasından üretici ekleyin.")
+    st.error("Sistemlerinizde kullanılan üreticilerle eşleşen hiçbir açık yok. Sistemlerim sayfasından üretici ekleyin.")
     st.stop()
 IO_AY = IO[IO.anlik_goruntu == ay]
 
@@ -324,80 +355,123 @@ def karar_rozeti(k: str) -> str:
            f"padding:3px 10px;border-radius:12px;font-weight:600'>{k}</span>"
 
 
-def karar_tablosu(df: pd.DataFrame, geriye_donuk: bool) -> pd.DataFrame:
+def neden_metni(df: pd.DataFrame) -> list[str]:
+    """Bir işin neden öne çıktığını günlük dille özetler (ör. 'Saldırı riski çok yüksek, internete açık')."""
+    y = df.olasilik_yuzdelik.to_numpy()
+    parcalar = [
+        np.where(y >= 0.99, "saldırı riski çok yüksek", np.where(y >= 0.9, "saldırı riski yüksek", "")),
+        np.where(df.kritiklik >= 5, "çok önemli sistem", np.where(df.kritiklik >= 4, "önemli sistem", "")),
+        np.where(df.aciklik >= 3, "internete açık", ""),
+        np.where(df.teknik_etki >= 5.5, "hasarı büyük", ""),
+    ]
+    metin = [", ".join(p for p in t if p) for t in zip(*parcalar)]
+    return [m[:1].upper() + m[1:] if m else "Öne çıkan bir etken yok" for m in metin]
+
+
+def karar_tablosu(df: pd.DataFrame, geriye_donuk: bool, teknik: bool = False) -> pd.DataFrame:
     t = pd.DataFrame({
         "Sıra": df.sira,
-        "CVE": df.cve_id,
-        "Varlık": df.varlik,
+        "Açık (CVE)": df.cve_id,
+        "Sistem": df.varlik,
         "Karar": df.karar,
-        "KDS puanı": df.skor,
-        "İstismar olasılığı": df.ml_olasilik,
-        "Olasılık yüzdeliği": df.olasilik_yuzdelik,  # 0–1; arayüzde yüzde olarak gösterilir
-        "CVSS": df.cvss_skor,
-        "EPSS": df.epss_skor,
-        "Kritiklik": df.kritiklik,
-        "Erişilebilirlik": df.aciklik,
-        "Yama maliyeti": df.yama_maliyeti,
+        "Neden öne çıktı?": neden_metni(df),
+        "Saldırı riski": df.olasilik_yuzdelik,  # 0–1; diğer açıklara göre sıra, arayüzde yüzde olarak gösterilir
+        "Öncelik puanı": df.skor,
     })
+    if teknik:
+        t["Model olasılığı"] = df.ml_olasilik
+        t["CVSS"] = df.cvss_skor
+        t["EPSS"] = df.epss_skor
+        t["Sistemin önemi (1–5)"] = df.kritiklik
+        t["İnternete açıklık (1–3)"] = df.aciklik
+        t["Yama zorluğu (1–5)"] = df.yama_maliyeti
     if geriye_donuk:
-        t["30 gün içinde KEV'e girdi"] = np.where(df.etiket == 1, "Evet", "")
+        t["Sonradan saldırıda kullanıldı"] = np.where(df.etiket == 1, "Evet", "")
     return t.sort_values("Sıra")
 
 
-KARAR_BASAMAK = {"KDS puanı": 4, "İstismar olasılığı": 5, "Olasılık yüzdeliği": 4, "CVSS": 1, "EPSS": 5}
+KARAR_BASAMAK = {"Öncelik puanı": 3, "Model olasılığı": 4, "Saldırı riski": 4, "CVSS": 1, "EPSS": 5}
 
 
-def karar_tablosu_goster(df: pd.DataFrame, geriye_donuk: bool, **k):
-    st.dataframe(tr_tablo(karar_tablosu(df, geriye_donuk), KARAR_BASAMAK), hide_index=True, **GENIS,
+def karar_tablosu_goster(df: pd.DataFrame, geriye_donuk: bool, teknik: bool = False, **k):
+    st.dataframe(tr_tablo(karar_tablosu(df, geriye_donuk, teknik), KARAR_BASAMAK), hide_index=True, **GENIS,
                  column_config=TABLO_AYAR, **k)
 
 
 TABLO_AYAR = {
-    "Olasılık yüzdeliği": st.column_config.ProgressColumn(min_value=0, max_value=1, format="percent"),
+    "Saldırı riski": st.column_config.ProgressColumn(
+        min_value=0, max_value=1, format="percent",
+        help="Bu açığın saldırıda kullanılma riski, o ayki bütün açıklarla karşılaştırıldığında. "
+             "%99 = açıkların %99'undan daha riskli (yapay zekâ modelinin tahmini)."),
+    "Öncelik puanı": st.column_config.NumberColumn(
+        help="Saldırı riski, hasar büyüklüğü, sistemin önemi, internete açıklık ve yama zorluğunun ağırlıklı "
+             "birleşimi (0–1). Büyük olan önce yapılır."),
+    "Sıra": st.column_config.NumberColumn(help="Bu ayki bütün işler içinde öncelik sırası (1 = en acil)."),
 }
+
+
+def karar_kartlari(say: pd.Series):
+    """Dört karar için renkli etiket, adet ve ne anlama geldiği."""
+    for col, k in zip(st.columns(4), K.KARARLAR):
+        with col:
+            st.markdown(karar_rozeti(k), unsafe_allow_html=True)
+            st.metric(KARAR_ACIKLAMA[k], tam(say.get(k, 0)))
 
 # ======================================================================
 # SAYFALAR
 if sayfa == "Genel bakış":
-    st.title("Yazılım zafiyetleri için yama önceliklendirme")
+    st.title("Hangi güvenlik açığını önce kapatmalıyım?")
     st.markdown(
-        "Bu sistem, her açığın **istismar edilme olasılığını** makine öğrenmesiyle tahmin eder ve bunu "
-        "kurumun **varlık bağlamıyla** (kritiklik, ağ erişilebilirliği, yama maliyeti) AHP ağırlıklı "
-        "SAW yöntemiyle birleştirir. Sonuçta her iş öğesi (CVE × varlık) dört karardan birini alır."
-    )
-    st.subheader(f"{ay_etiketi(ay)} anlık görüntüsü")
-    c = st.columns(4)
-    c[0].metric("Değerlendirilen CVE", f"{(cve.anlik_goruntu == ay).sum():,}".replace(",", "."))
-    c[1].metric("İş öğesi (CVE × varlık)", f"{len(IO_AY):,}".replace(",", "."))
-    c[2].metric("Envanterdeki varlık", len(ENV_KEY))
-    c[3].metric("AHP tutarlılık oranı (CR)", f"{CR:.3f}".replace(".", ","), "tutarlı" if CR < 0.1 else "tutarsız",
-                delta_color="normal" if CR < 0.1 else "inverse")
+        "Kurumunuzun kullandığı yazılımlarda her ay yüzlerce yeni güvenlik açığı ortaya çıkıyor ve hepsini aynı "
+        "anda kapatmak mümkün değil. Bu sistem her açık için **saldırganların onu kullanma riskini** yapay zekâyla "
+        "tahmin eder, bunu **sizin sistemlerinizin durumuyla** (ne kadar önemli, internete açık mı, yamalaması zor "
+        "mu) birleştirir ve size **sıralı bir yapılacaklar listesi** verir.")
 
-    c = st.columns(4)
+    adim = ("<div style='flex:1;background:#FFFFFF;border:1px solid #E5E0D6;border-radius:10px;padding:14px 16px'>"
+            "<div style='font-size:12px;color:#8A8578;font-weight:600'>{0}</div>"
+            "<div style='font-size:17px;font-weight:700;color:#14213D;margin:2px 0 6px'>{1}</div>"
+            "<div style='font-size:14px;color:#3D3D3D'>{2}</div></div>")
+    ok = "<div style='align-self:center;font-size:22px;color:#B8B2A6'>→</div>"
+    n_cve = int((cve.anlik_goruntu == ay).sum())
+    st.markdown(
+        "<div style='display:flex;gap:10px;margin:8px 0 18px'>"
+        + adim.format("1. AÇIKLAR", f"{tam(n_cve)} açık",
+                      "O tarihte bilinen bütün güvenlik açıkları (NVD). Sizin yazılımlarınızı etkileyenler seçilir.")
+        + ok + adim.format("2. DEĞERLENDİRME", "Risk + sizin durumunuz",
+                           "Yapay zekâ saldırı riskini tahmin eder; sistemin önemi, internete açıklığı ve yama "
+                           "zorluğu eklenir.")
+        + ok + adim.format("3. KARAR", "Yapılacaklar listesi",
+                           "Her iş dört gruptan birine girer: Hemen yamala, Bu hafta, Planlı bakım, İzle.")
+        + "</div>", unsafe_allow_html=True)
+
     say = IO_AY.karar.value_counts()
-    for col, k in zip(c, K.KARARLAR):
-        with col:
-            st.markdown(karar_rozeti(k), unsafe_allow_html=True)
-            st.metric(f"SSVC: {K.SSVC[k]}", f"{int(say.get(k, 0)):,}".replace(",", "."), label_visibility="visible")
+    yapilacak = int(say.get("Hemen yamala", 0) + say.get("Bu hafta", 0) + say.get("Planlı bakım", 0))
+    st.subheader(f"{ay_etiketi(ay)}: ne yapmalıyız?")
+    st.markdown(
+        f"Kurumunuzun **{len(ENV_KEY)} sistemini** etkileyen **{tam(len(IO_AY))} yapılacak iş** var (bir açık, "
+        f"etkilediği her sistem için ayrı bir iş sayılır). Hepsini yapamazsınız: sistem, ekibin kapasitesine göre en "
+        f"önemli **{tam(yapilacak)} işi** seçti, gerisini izlemeye aldı.")
+    karar_kartlari(say)
 
-    st.markdown("**Bu ayın raporu:** özet, karar listesi, varlıklar ve ağırlıklar (Excel) · "
-                "tek sayfalık yönetici özeti (PDF)")
+    st.subheader("En acil 10 iş")
+    st.caption("Tablonun sütun başlıklarının üzerine gelince ne anlama geldikleri görünür. Bütün liste için "
+               "**Yapılacaklar listesi**, bir açığın neden bu kararı aldığını görmek için **Bir açığı incele**.")
+    karar_tablosu_goster(IO_AY.nsmallest(10, "sira"), False, height=tablo_yuksekligi(10))
+
+    st.markdown("**Rapor indir:** yöneticiye tek sayfalık özet (PDF) · ayrıntılı liste (Excel)")
     c = st.columns([1, 1, 3])
     ad = f"yama_karar_raporu_{ay[:7]}"
     argumanlar = (ENV_KEY, W_KEY, KAP, ay, float(CR), AHP_MODU)
     for col, tur, etiket, uzanti, mime in [
-        (c[0], "excel", "Excel raporu indir", "xlsx",
+        (c[0], "pdf", "PDF raporu indir", "pdf", "application/pdf"),
+        (c[1], "excel", "Excel raporu indir", "xlsx",
          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
-        (c[1], "pdf", "PDF raporu indir", "pdf", "application/pdf"),
     ]:
         veri = (lambda t=tur: rapor_dosyasi(t, *argumanlar)) if TEMBEL_INDIRME else rapor_dosyasi(tur, *argumanlar)
         ek = {"icon": ":material/download:", "on_click": "ignore"} if _surum(st.__version__) >= (1, 46) else {}
         col.download_button(etiket, veri, file_name=f"{ad}.{uzanti}", mime=mime, **ek)
 
-    st.subheader("Bu ay en acil 15 iş öğesi")
-    karar_tablosu_goster(IO_AY.nsmallest(15, "sira"), False, height=tablo_yuksekligi(15))
-
-    st.subheader("Varlıklara göre acil iş öğeleri")
+    st.subheader("Acil işler hangi sistemlerde?")
     acil = IO_AY[IO_AY.karar.isin(["Hemen yamala", "Bu hafta"])]
     if not acil.empty:
         sayim = acil.groupby(["varlik", "karar"]).size().rename("adet").reset_index()
@@ -405,34 +479,41 @@ if sayfa == "Genel bakış":
         sayim["yigin"] = sayim.karar.map({"Hemen yamala": 0, "Bu hafta": 1})
         c = alt.Chart(sayim).mark_bar().encode(
             y=alt.Y("varlik:N", sort=sira, title=None),
-            x=alt.X("adet:Q", title="İş öğesi sayısı", axis=alt.Axis(format=",d")),
+            x=alt.X("adet:Q", title="İş sayısı", axis=alt.Axis(format=",d")),
             color=alt.Color("karar:N", scale=alt.Scale(domain=["Hemen yamala", "Bu hafta"],
                                                        range=[KARAR_RENK["Hemen yamala"], KARAR_RENK["Bu hafta"]])),
             order=alt.Order("yigin:Q"),
-            tooltip=[alt.Tooltip("varlik:N", title="Varlık"), alt.Tooltip("karar:N", title="Karar"),
-                     alt.Tooltip("adet:Q", title="İş öğesi", format=",d")],
+            tooltip=[alt.Tooltip("varlik:N", title="Sistem"), alt.Tooltip("karar:N", title="Karar"),
+                     alt.Tooltip("adet:Q", title="İş", format=",d")],
         )
         grafik_goster(c, 36 * len(sira) + 40)
+        st.caption("Bir sistemin hem önemli hem internete açık olması, acil işlerin orada toplanmasına yol açar. "
+                   "**Sistemlerim** sayfasında bu değerleri değiştirip kararların nasıl değiştiğini görebilirsiniz.")
 
-    with st.expander("Geriye dönük doğrulama: bu ay sonradan istismar edilen açıklar hangi kararı almıştı?"):
-        st.caption("Etiket: CVE, anlık görüntüden sonraki 30 gün içinde CISA KEV kataloğuna eklendi mi? "
-                   "Bu bilgi karar anında bilinmez; sistemin geçmişte nasıl davrandığını göstermek için verilir.")
+    with st.expander("Sistem geçmişte doğru karar verdi mi? (bu ay sonradan saldırıda kullanılan açıklar)"):
+        st.caption("Aşağıdaki açıklar bu tarihten sonraki 30 gün içinde gerçek saldırılarda kullanıldı (CISA KEV "
+                   "listesine eklendi). Karar verilirken bu bilinmiyordu; sistemin hangi kararı verdiğini görmek "
+                   "için gösteriliyor.")
         pos = IO_AY[IO_AY.etiket == 1]
         if pos.empty:
-            st.info("Bu ay envanterle eşleşen istismar yok.")
+            st.info("Bu ay sizin sistemlerinizde sonradan saldırıda kullanılan açık yok.")
         else:
             karar_tablosu_goster(pos, True)
 
 # ----------------------------------------------------------------------
 elif sayfa == "Karar listesi":
-    st.title("Karar listesi")
-    st.caption(f"{ay_etiketi(ay)} · {tam(len(IO_AY))} iş öğesi · puan ay içinde sıralanır, kapasiteye göre karara çevrilir.")
+    st.title("Yapılacaklar listesi")
+    st.markdown(f"{ay_etiketi(ay)} için **{tam(len(IO_AY))} iş**, en acilden başlayarak sıralı. Listenin başından "
+                "başlayın: önce **Hemen yamala**, sonra **Bu hafta**.")
     c1, c2, c3 = st.columns([2, 3, 2])
     kararlar = c1.multiselect("Karar", K.KARARLAR, default=["Hemen yamala", "Bu hafta"],
-                              placeholder="Tüm kararlar")
-    varliklar = c2.multiselect("Varlık", sorted(IO_AY.varlik.unique()), placeholder="Tüm varlıklar")
-    arama = c3.text_input("CVE ara", placeholder="ör. CVE-2024-40766")
-    geriye = st.toggle("Geriye dönük doğrulama sütununu göster (30 gün içinde KEV'e girdi mi?)", value=False)
+                              placeholder="Bütün kararlar")
+    varliklar = c2.multiselect("Sistem", sorted(IO_AY.varlik.unique()), placeholder="Bütün sistemler")
+    arama = c3.text_input("Açık ara (CVE numarası)", placeholder="ör. CVE-2024-40766")
+    c1, c2 = st.columns(2)
+    teknik = c1.toggle("Teknik sütunları göster (CVSS, EPSS, model olasılığı)", value=False)
+    geriye = c2.toggle("Sonradan saldırıda kullanıldı mı? (geriye dönük doğrulama)", value=False,
+                       help="Karar anında bilinmeyen bilgi: açık sonraki 30 gün içinde CISA KEV listesine girdi mi?")
 
     f = IO_AY
     if kararlar:
@@ -441,8 +522,8 @@ elif sayfa == "Karar listesi":
         f = f[f.varlik.isin(varliklar)]
     if arama.strip():
         f = f[f.cve_id.str.contains(arama.strip(), case=False, regex=False)]
-    tablo = karar_tablosu(f, geriye)
-    st.write(f"**{tam(len(tablo))}** satır")
+    tablo = karar_tablosu(f, geriye, teknik)
+    st.write(f"**{tam(len(tablo))}** iş")
     GOSTER = 3000
     st.dataframe(tr_tablo(tablo.head(GOSTER), KARAR_BASAMAK), hide_index=True, **GENIS, height=560,
                  column_config=TABLO_AYAR)
@@ -454,51 +535,64 @@ elif sayfa == "Karar listesi":
 
 # ----------------------------------------------------------------------
 elif sayfa == "Açık detayı":
-    st.title("Açık detayı: bu karar neden verildi?")
+    st.title("Bir açığı incele: bu karar neden verildi?")
+    st.caption("Yapılacaklar listesinden bir açık numarası (CVE) yazın. Sistemin bu açığa neden bu kararı verdiğini "
+               "etken etken gösterir.")
     c1, c2 = st.columns([2, 3])
-    cve_id = c1.text_input("CVE numarası", value=st.session_state.get("detay_cve", IO_AY.nsmallest(1, "sira").cve_id.iloc[0]))
+    cve_id = c1.text_input("Açık numarası (CVE)", value=st.session_state.get("detay_cve", IO_AY.nsmallest(1, "sira").cve_id.iloc[0]))
     st.session_state.detay_cve = cve_id
     sec = IO_AY[IO_AY.cve_id.str.upper() == cve_id.strip().upper()]
     if sec.empty:
-        st.warning(f"{ay_etiketi(ay)} ayında bu CVE envanterdeki bir varlıkla eşleşmiyor ya da o ay değerlendirilmedi.")
-        st.caption("İpucu: Karar listesindeki bir CVE numarasını kopyalayın.")
+        st.warning(f"{ay_etiketi(ay)} ayında bu açık sizin sistemlerinizden hiçbirini etkilemiyor ya da o ay henüz "
+                   "yayımlanmamıştı.")
+        st.caption("İpucu: Yapılacaklar listesindeki bir açık numarasını kopyalayın.")
         st.stop()
-    varlik = c2.selectbox("Varlık", sec.varlik.tolist())
+    varlik = c2.selectbox("Etkilenen sistem", sec.varlik.tolist())
     r = sec[sec.varlik == varlik].iloc[0]
 
     c = st.columns(4)
     with c[0]:
         st.markdown(karar_rozeti(r.karar), unsafe_allow_html=True)
-        st.caption(f"SSVC: {K.SSVC[r.karar]}")
-    c[1].metric("Ay içindeki sıra", f"{int(r.sira):,} / {len(IO_AY):,}".replace(",", "."))
-    c[2].metric("KDS puanı", f"{r.skor:.4f}".replace(".", ","))
-    c[3].metric("İstismar olasılığı", f"{r.ml_olasilik:.4f}".replace(".", ","),
-                f"ilk {yuzde(100 * (1 - r.olasilik_yuzdelik), 2)} içinde", delta_color="off")
+        st.caption(KARAR_ACIKLAMA[r.karar])
+    c[1].metric("Öncelik sırası", f"{tam(r.sira)} / {tam(len(IO_AY))}",
+                help="Bu ayki bütün işler içinde kaçıncı sırada (1 = en acil).")
+    c[2].metric("Öncelik puanı", ondalik(r.skor, 3), help="0–1 arası; büyük olan önce yapılır.")
+    c[3].metric("Saldırı riski", f"en riskli {yuzde(max(100 * (1 - r.olasilik_yuzdelik), 0.01), 2)}",
+                help="Yapay zekâ modelinin tahmini: bu açık, o ayki açıkların en riskli yüzde kaçlık dilimde?")
+    st.markdown("**Kısaca:** " + neden_metni(sec[sec.varlik == varlik])[0] + ".")
 
     kat = K.katkilar(IO_AY, W).loc[r.name]
-    st.subheader("Puanın ölçütlere göre ayrışması")
-    st.caption("SAW puanı = Σ ağırlık × normalize değer. Normalizasyon o ayın tüm iş öğeleri üzerinden yapılır; "
-               "yama maliyeti bir maliyet ölçütüdür, yükseldikçe katkısı azalır.")
-    cubuk_grafik(kat, "#E8A33D", "Puana katkı", ".3f", 230)
+    st.subheader("Puanı oluşturan etkenler")
+    st.caption("Her çubuk, bir etkenin öncelik puanına katkısıdır: etkenin önemi × bu açıktaki değeri. "
+               "Yama zorluğu arttıkça puan düşer (zor yamalar biraz geriye itilir).")
+    cubuk_grafik(pd.Series(kat.to_numpy(), index=SADE_KRITER), "#E8A33D", "Puana katkı", ".3f", 230)
     cvss_metin = ondalik(r.cvss_skor, 1) if pd.notna(r.cvss_skor) else "yok"
-    deger = [f"{ondalik(r.ml_olasilik, 5)} (yüzdelik {ondalik(100 * r.olasilik_yuzdelik, 2)})",
-             f"{ondalik(r.teknik_etki, 1)} / 6 (CVSS {cvss_metin})", f"{r.kritiklik} / 5", f"{r.aciklik} / 3",
+    deger = [f"en riskli {yuzde(max(100 * (1 - r.olasilik_yuzdelik), 0.01), 2)}",
+             f"{ondalik(r.teknik_etki, 1)} / 6 (CVSS {cvss_metin} / 10)", f"{r.kritiklik} / 5", f"{r.aciklik} / 3",
              f"{r.yama_maliyeti} / 5"]
-    st.dataframe(tr_tablo(pd.DataFrame({"Ölçüt": K.KRITERLER, "Ham değer": deger, "Ağırlık": W,
-                                        "Katkı": kat.values}), {"Ağırlık": 3, "Katkı": 4}),
+    st.dataframe(tr_tablo(pd.DataFrame({"Etken": SADE_KRITER, "Bu açıktaki değeri": deger, "Etkenin önemi": W,
+                                        "Puana katkı": kat.to_numpy()}), {"Etkenin önemi": 3, "Puana katkı": 3}),
                  hide_index=True, **GENIS)
-    epss_metin = ondalik(r.epss_skor, 5) if pd.notna(r.epss_skor) else "yok"
-    st.markdown(f"**CVSS vektörü:** `{r.cvss_vektor}` · **CWE:** {r.cwe} · **Üretici:** {r.satici} · "
-                f"**EPSS:** {epss_metin} · **Yayın:** {tarih(r.yayin_tarihi)}")
-    st.link_button("NVD kaydını aç", f"https://nvd.nist.gov/vuln/detail/{r.cve_id}")
+    with st.expander("Teknik ayrıntılar"):
+        epss_metin = ondalik(r.epss_skor, 5) if pd.notna(r.epss_skor) else "yok"
+        st.markdown(f"**CVSS vektörü:** `{r.cvss_vektor}` · **CWE:** {r.cwe} · **Üretici:** {r.satici} · "
+                    f"**EPSS:** {epss_metin} · **Model olasılığı:** {ondalik(r.ml_olasilik, 4)} · "
+                    f"**Yayın:** {tarih(r.yayin_tarihi)}")
+        st.caption("Akademik adlar: saldırı riski = istismar olasılığı (C1), hasar büyüklüğü = CVSS etki alt skoru "
+                   "(C2), sistemin önemi = varlık kritikliği (C3), internete açıklık = ağ erişilebilirliği (C4), "
+                   "yama zorluğu = yama maliyeti (C5). Öncelik puanı = AHP ağırlıklı SAW puanı.")
+        st.link_button("NVD kaydını aç", f"https://nvd.nist.gov/vuln/detail/{r.cve_id}")
     if r.etiket == 1:
-        st.info("Geriye dönük bilgi: bu CVE, anlık görüntüden sonraki 30 gün içinde CISA KEV kataloğuna eklendi.")
+        st.info("Geriye dönük bilgi: bu açık, bu tarihten sonraki 30 gün içinde gerçek saldırılarda kullanıldı "
+                "(CISA KEV listesine eklendi). Karar verilirken bu bilinmiyordu.")
 
 # ----------------------------------------------------------------------
 elif sayfa == "Yeni açık değerlendir":
-    st.title("Yeni bir açığı değerlendir")
-    st.caption("Açığın bilgilerini girin. Model istismar olasılığını hesaplar; açık, seçilen ayın iş öğeleri "
-               "arasına eklenerek aynı yöntemle puanlanır ve karara bağlanır.")
+    st.title("Elle açık gir (CVSS)")
+    st.info("**Bu sayfa ne yapar?** Henüz listede olmayan bir açığın teknik bilgilerini (CVSS vektörü, EPSS, "
+            "üretici) elle girersiniz; yapay zekâ saldırı riskini hesaplar ve açık bu ayın işleri arasına "
+            "yerleştirilip karara bağlanır. Teknik bilgi gerektirir; kendi tarama sonucunuz için "
+            "**Tarama dosyası yükle** sayfası daha kolaydır.")
     m = model()
     with st.form("yeni"):
         c1, c2 = st.columns(2)
@@ -532,19 +626,19 @@ elif sayfa == "Yeni açık değerlendir":
         c = st.columns(4)
         c[0].metric("CVSS temel skoru", ondalik(cv["cvss_skor"], 1))
         c[1].metric("Teknik etki alt skoru", ondalik(cv["cvss_etki_alt"], 1))
-        c[2].metric("Tahmini istismar olasılığı (30 gün)", f"{p:.4f}".replace(".", ","))
-        c[3].metric("Ay içindeki yüzdelik", yuzde(100 * yuzdelik, 2))
+        c[2].metric("Model olasılığı (30 gün)", f"{p:.4f}".replace(".", ","))
+        c[3].metric("Saldırı riski", f"en riskli {yuzde(max(100 * (1 - yuzdelik), 0.01), 2)}")
 
         env = K.envanteri_temizle(st.session_state.envanter)
         eslesen = env[env.saticilar.str.split(";").map(lambda l: sat in l)]
         if eslesen.empty:
-            st.warning(f"'{sat}' üreticisi envanterdeki hiçbir varlıkla eşleşmiyor. Bu açık kurum için bir iş öğesi "
-                       "oluşturmuyor. Varlık envanteri sayfasından üreticiyi bir varlığa ekleyebilirsiniz.")
+            st.warning(f"'{sat}' üreticisi sizin sistemlerinizden hiçbirinde kullanılmıyor; bu açık sizin için bir "
+                       "iş oluşturmuyor. Sistemlerim sayfasından üreticiyi bir sisteme ekleyebilirsiniz.")
         else:
             sonuc = []
             for _, v in eslesen.iterrows():
                 if kev:
-                    sonuc.append((v.varlik, "Hemen yamala", None, None, "KEV kuralı: aktif istismar"))
+                    sonuc.append((v.varlik, "Hemen yamala", None, None, "Zaten saldırılarda kullanılıyor (KEV)"))
                     continue
                 yeni = pd.DataFrame([{"olasilik_yuzdelik": yuzdelik, "teknik_etki": cv["cvss_etki_alt"],
                                       "kritiklik": v.kritiklik, "aciklik": v.aciklik, "yama_maliyeti": v.yama_maliyeti}])
@@ -552,24 +646,27 @@ elif sayfa == "Yeni açık değerlendir":
                 s = K.saw(M, W)
                 k = K.karar_ver(s, KAP)[-1]
                 sira = int((s > s[-1]).sum()) + 1
-                sonuc.append((v.varlik, k, round(float(s[-1]), 4), f"{sira:,} / {len(s):,}".replace(",", "."), "AHP-SAW puanı"))
+                sonuc.append((v.varlik, k, round(float(s[-1]), 4), f"{sira:,} / {len(s):,}".replace(",", "."), "öncelik puanına göre"))
             st.subheader(f"{ad} için kararlar")
             for varlik, k, skor, sira, neden in sonuc:
                 c1, c2 = st.columns([1, 3])
                 c1.markdown(karar_rozeti(k), unsafe_allow_html=True)
                 c2.markdown(f"**{varlik}** · {neden}" +
-                            (f" · puan {ondalik(skor, 4)} · sıra {sira}" if skor is not None else ""))
+                            (f" · öncelik puanı {ondalik(skor, 3)} · sıra {sira}" if skor is not None else ""))
         st.caption("Not: EPSS yüzdeliği, seçilen aydaki EPSS dağılımından yaklaşık olarak hesaplanır.")
 
 # ----------------------------------------------------------------------
 elif sayfa == "Tarama dosyası yükle":
     st.title("Tarama dosyası yükle")
     st.markdown(
-        "Zafiyet tarayıcısının çıktısını yükleyin; dosyadaki açıklar **seçilen ayın** verisiyle ve aynı yöntemle "
-        "karara bağlanır. Kabul edilen biçimler:\n"
-        "- **Nessus CSV** (CVE ve Host sütunları), **OpenVAS CSV** (CVEs ve IP/Hostname sütunları)\n"
-        "- **CVE listesi** (.txt/.csv): her satırda bir CVE, isterseniz yanında varlık adı "
-        "(ör. `CVE-2024-40766, VPN / uzak erişim geçidi`)")
+        "Kurumunuzu bir güvenlik tarayıcısıyla (Nessus, OpenVAS) taradıysanız, çıktısını buraya yükleyin. "
+        "Sistem bulunan her açık için **ne yapmanız gerektiğini** söyler. Tarayıcınız yoksa yalnızca açık "
+        "numaralarının listesi de olur.")
+    with st.expander("Hangi dosyalar kabul ediliyor?"):
+        st.markdown(
+            "- **Nessus CSV** (CVE ve Host sütunları), **OpenVAS CSV** (CVEs ve IP/Hostname sütunları)\n"
+            "- **CVE listesi** (.txt/.csv): her satırda bir CVE, isterseniz yanında sistem adı "
+            "(ör. `CVE-2024-40766, VPN / uzak erişim geçidi`)")
     ORNEKLER = {"Nessus taraması (örnek)": "nessus_ornek.csv", "CVE listesi (örnek)": "cve_listesi_ornek.txt"}
     c1, c2 = st.columns([3, 2])
     yuklenen = c1.file_uploader("Dosya seçin", type=["csv", "txt"])
@@ -581,17 +678,17 @@ elif sayfa == "Tarama dosyası yükle":
         icerik = (Path(__file__).parent / "ornek_tarama" / ORNEKLER[ornek]).read_bytes()
         dosya_adi = ORNEKLER[ornek]
     liste, bicim = TR.dosya_oku(icerik)
-    st.caption(f"**{dosya_adi}** · tanınan biçim: {bicim} · {tam(liste.cve_id.nunique())} farklı CVE, "
-               f"{tam(len(liste))} CVE × kaynak satırı")
+    st.caption(f"**{dosya_adi}** · tanınan biçim: {bicim} · {tam(liste.cve_id.nunique())} farklı açık, "
+               f"{tam(len(liste))} açık × makine satırı")
     if liste.empty:
         st.warning("Dosyada CVE numarası (CVE-YYYY-NNNN) bulunamadı.")
         st.stop()
 
     # 1) Kaynak (makine) → varlık ataması
-    st.subheader("1. Makineleri varlıklara atayın")
-    st.caption(f"“{TR.URETICIYE_GORE}” seçilirse açık, üreticisi eşleşen bütün envanter varlıklarına bağlanır "
-               "(sistemin varsayılan eşlemesi). Bir varlık seçerseniz o makinedeki açıklar doğrudan o varlığa "
-               "bağlanır. Adı envanterdeki bir varlıkla aynı olan kaynaklar otomatik atanır.")
+    st.subheader("1. Taranan makineler hangi sisteminize ait?")
+    st.caption(f"Her makine için listeden sisteminizi seçin. “{TR.URETICIYE_GORE}” bırakırsanız açık, aynı "
+               "üreticinin yazılımını kullanan bütün sistemlerinize bağlanır. Adı sisteminizle aynı olan makineler "
+               "kendiliğinden atanır.")
     imza = hashlib.md5(icerik).hexdigest()[:12]  # aynı dosya için atamalar hatırlanır
     kayit = f"tarama_esl_{imza}"
     if kayit not in st.session_state:
@@ -605,8 +702,10 @@ elif sayfa == "Tarama dosyası yükle":
     esl_tablo = st.data_editor(
         st.session_state[kayit].assign(Kaynak=lambda d: d.Kaynak.replace("", "(belirtilmemiş)")),
         key=f"_esl_{imza}", hide_index=True, **GENIS, disabled=["Kaynak", "CVE sayısı"],
-        column_config={"Varlık": st.column_config.SelectboxColumn("Varlık", options=secenekler, required=True,
-                                                                   width="large")},
+        column_config={"Kaynak": st.column_config.TextColumn("Makine"),
+                       "CVE sayısı": st.column_config.NumberColumn("Açık sayısı"),
+                       "Varlık": st.column_config.SelectboxColumn("Sistem", options=secenekler, required=True,
+                                                                  width="large")},
     )
     esl_tablo = pd.DataFrame(esl_tablo).assign(Kaynak=lambda d: d.Kaynak.replace("(belirtilmemiş)", ""))
     st.session_state[kayit] = esl_tablo
@@ -615,25 +714,30 @@ elif sayfa == "Tarama dosyası yükle":
     # 2) Değerlendirme
     sonuc, disarida = TR.degerlendir(liste, eslestirme, cve, ay, IO_AY, st.session_state.envanter, W, KAP,
                                      kev_verisi())
-    st.subheader(f"2. Kararlar ({ay_etiketi(ay)} anlık görüntüsüne göre)")
+    st.subheader(f"2. Ne yapmalısınız? ({ay_etiketi(ay)} bilgisine göre)")
     c = st.columns(4)
-    c[0].metric("Değerlendirilen iş öğesi", tam(len(sonuc)))
-    c[1].metric("Etkilenen varlık", tam(sonuc["Varlık"].nunique()) if len(sonuc) else "0")
-    c[2].metric("O tarihte KEV'de", tam(sonuc["Eşleşme"].str.contains("KEV").sum()) if len(sonuc) else "0")
+    c[0].metric("Yapılacak iş", tam(len(sonuc)))
+    c[1].metric("Etkilenen sistem", tam(sonuc["Varlık"].nunique()) if len(sonuc) else "0")
+    c[2].metric("Zaten saldırıda kullanılan", tam(sonuc["Eşleşme"].str.contains("KEV").sum()) if len(sonuc) else "0",
+                help="CISA KEV listesinde olan, yani gerçek saldırılarda kullanıldığı bilinen açıklar.")
     c[3].metric("Değerlendirilemeyen", tam(len(disarida)))
     if len(sonuc):
-        say = sonuc.Karar.value_counts()
-        c = st.columns(4)
-        for col, k in zip(c, K.KARARLAR):
-            with col:
-                st.markdown(karar_rozeti(k), unsafe_allow_html=True)
-                st.metric(f"SSVC: {K.SSVC[k]}", tam(say.get(k, 0)))
-        st.dataframe(tr_tablo(sonuc, {"KDS puanı": 4, "Ay içindeki sıra": 0, "İstismar olasılığı": 5, "CVSS": 1,
-                                      "EPSS": 5}), hide_index=True, **GENIS,
+        karar_kartlari(sonuc.Karar.value_counts())
+        sonuc = sonuc.rename(columns={
+            "Kaynak": "Makine", "CVE": "Açık (CVE)", "Varlık": "Sistem", "Eşleşme": "Nasıl eşleşti?",
+            "KDS puanı": "Öncelik puanı", "Ay içindeki sıra": "Öncelik sırası", "İstismar olasılığı": "Model olasılığı",
+            "Kritiklik": "Sistemin önemi (1–5)", "Erişilebilirlik": "İnternete açıklık (1–3)",
+            "Yama maliyeti": "Yama zorluğu (1–5)"})
+        # KEV satırlarının puanı yoktur: Streamlit boş sayıyı "None" yazdığı için bu sütunlar metin olarak gösterilir
+        goster = sonuc.copy()
+        for sutun, bicim in [("Öncelik puanı", lambda v: ondalik(v, 3)), ("Öncelik sırası", tam),
+                             ("Model olasılığı", lambda v: ondalik(v, 4))]:
+            goster[sutun] = goster[sutun].map(lambda v, b=bicim: "—" if pd.isna(v) else b(v))
+        st.dataframe(tr_tablo(goster, {"CVSS": 1, "EPSS": 5}), hide_index=True, **GENIS,
                      height=min(tablo_yuksekligi(len(sonuc)), 600))
-        st.caption("Bir CVE × varlık çifti bu ayın iş öğeleri arasında zaten varsa puanı ve kararı Karar listesindekiyle "
-                   "aynıdır; yoksa aynı AHP-SAW puanıyla ayın sıralamasına yerleştirilir. O tarihte CISA KEV "
-                   "kataloğunda olan açıklar kural gereği doğrudan Hemen yamala alır (puanı yoktur).")
+        st.caption("Gerçek saldırılarda kullanıldığı bilinen açıklar (CISA KEV) puan beklemeden doğrudan **Hemen "
+                   "yamala** alır; bu yüzden puanları boştur. Diğer açıklar bu ayın bütün işleriyle aynı ölçüde "
+                   "puanlanıp sıraya yerleştirilir.")
         c1, c2, _ = st.columns([1, 1, 3])
         c1.download_button("CSV olarak indir",
                            sonuc.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
@@ -646,12 +750,12 @@ elif sayfa == "Tarama dosyası yükle":
                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     if len(disarida):
         st.subheader("Değerlendirilemeyen açıklar")
-        st.dataframe(disarida.assign(Kaynak=disarida.Kaynak.replace("", "(belirtilmemiş)")), hide_index=True,
-                     **GENIS)
+        st.dataframe(disarida.assign(Kaynak=disarida.Kaynak.replace("", "(belirtilmemiş)"))
+                     .rename(columns={"Kaynak": "Makine", "CVE": "Açık (CVE)"}), hide_index=True, **GENIS)
 
 # ----------------------------------------------------------------------
 elif sayfa == "Canlı veri":
-    st.title("Canlı veri")
+    st.title("Güncel veri (internetten)")
     st.markdown(
         "Seçilen gün için **NVD** (açık kayıtları), **FIRST EPSS** (istismar puanları) ve **CISA KEV** "
         "(istismar edildiği bilinen açıklar) internetten çekilir. O gün KEV'de olmayan açıklar bildirideki "
@@ -702,18 +806,13 @@ elif sayfa == "Canlı veri":
     c = st.columns(4)
     c[0].metric("Değerlendirilen CVE", tam(len(d_c)))
     c[1].metric("Şubat 2025'ten sonra yayımlanan", tam(bilgi.get("yeni_cve", 0)))
-    c[2].metric("İş öğesi (CVE × varlık)", tam(len(io_c)))
+    c[2].metric("Yapılacak iş", tam(len(io_c)))
     c[3].metric("En yüksek istismar olasılığı", ondalik(d_c.ml_olasilik.max(), 3))
     if io_c.empty:
         st.warning("Envanterdeki üreticilerle eşleşen açık yok.")
         st.stop()
 
-    c = st.columns(4)
-    say = io_c.karar.value_counts()
-    for col, k in zip(c, K.KARARLAR):
-        with col:
-            st.markdown(karar_rozeti(k), unsafe_allow_html=True)
-            st.metric(f"SSVC: {K.SSVC[k]}", tam(say.get(k, 0)))
+    karar_kartlari(io_c.karar.value_counts())
 
     c = st.columns([1, 1, 3])
     argumanlar = (secili, surum, ENV_KEY, W_KEY, KAP, float(CR), AHP_MODU)
@@ -725,10 +824,10 @@ elif sayfa == "Canlı veri":
         ek = {"icon": ":material/download:", "on_click": "ignore"} if _surum(st.__version__) >= (1, 46) else {}
         col.download_button(etiket, veri, file_name=f"yama_karar_raporu_canli_{secili}.{uzanti}", mime=mime, **ek)
 
-    st.subheader("En acil 15 iş öğesi")
+    st.subheader("En acil 15 iş")
     karar_tablosu_goster(io_c.nsmallest(15, "sira"), False, height=tablo_yuksekligi(15))
 
-    st.subheader("Karar listesi")
+    st.subheader("Bütün liste")
     c1, c2 = st.columns([2, 3])
     kararlar = c1.multiselect("Karar", K.KARARLAR, default=["Hemen yamala", "Bu hafta"], placeholder="Tüm kararlar",
                               key="canli_karar")
@@ -754,14 +853,16 @@ elif sayfa == "Canlı veri":
 
 # ----------------------------------------------------------------------
 elif sayfa == "Varlık envanteri":
-    st.title("Varlık envanteri")
+    st.title("Sistemlerim")
     st.markdown(
-        "Kurumun varlıklarını ve her varlıkta kullanılan yazılımların **üreticilerini** girin (NVD/CPE adıyla, "
-        "küçük harf, `;` ile ayrılmış). Bir CVE'nin üreticisi bir varlıkla eşleşirse bir **iş öğesi** oluşur.\n\n"
-        "- **Kritiklik (1–5):** varlık durursa iş ne kadar etkilenir (SSVC görev etkisi)\n"
-        "- **Erişilebilirlik (1–3):** 1 iç ağ/izole, 2 kontrollü erişim, 3 internete açık\n"
-        "- **Yama maliyeti (1–5):** kesinti süresi ve yamalamanın zahmeti"
-    )
+        "Kurumunuzdaki sistemleri ve üzerlerinde çalışan yazılımların **üreticilerini** girin. Bir açık bu "
+        "üreticilerden birine aitse, o sistem için bir **yapılacak iş** oluşur. Aşağıdaki tablo örnek bir kurumdur; "
+        "değerleri değiştirip **Değişiklikleri uygula**'ya basın, bütün kararlar yeniden hesaplanır.\n\n"
+        "- **Önemi (1–5):** sistem durursa iş ne kadar etkilenir (5 = kurum durur)\n"
+        "- **İnternete açıklık (1–3):** 1 yalnızca iç ağ, 2 kontrollü erişim, 3 doğrudan internete açık\n"
+        "- **Yama zorluğu (1–5):** kesinti süresi ve zahmet (5 = çok zor)")
+    st.caption("Hücreyi değiştirmek için çift tıklayın, yeni değeri yazıp Enter'a basın. Üretici adları küçük harfle "
+               "ve `;` ile ayrılarak yazılır (NVD'deki adıyla; bilmiyorsanız sayfanın altındaki aramayı kullanın).")
     duzen = st.data_editor(
         st.session_state.envanter,
         key=f"env_editor_{st.session_state.env_surum}",
@@ -769,11 +870,14 @@ elif sayfa == "Varlık envanteri":
         **GENIS,
         hide_index=True,
         column_config={
-            "varlik": st.column_config.TextColumn("Varlık", required=True, width="medium"),
-            "saticilar": st.column_config.TextColumn("Üreticiler (CPE)", width="large"),
-            "kritiklik": st.column_config.NumberColumn("Kritiklik", min_value=1, max_value=5, step=1, default=3),
-            "aciklik": st.column_config.NumberColumn("Erişilebilirlik", min_value=1, max_value=3, step=1, default=2),
-            "yama_maliyeti": st.column_config.NumberColumn("Yama maliyeti", min_value=1, max_value=5, step=1, default=3),
+            "varlik": st.column_config.TextColumn("Sistem", required=True, width="medium"),
+            "saticilar": st.column_config.TextColumn("Kullanılan yazılım üreticileri", width="medium"),
+            "kritiklik": st.column_config.NumberColumn("Önemi (1–5)", min_value=1, max_value=5, step=1,
+                                                       default=3),
+            "aciklik": st.column_config.NumberColumn("İnternete açıklık (1–3)", min_value=1, max_value=3, step=1,
+                                                     default=2),
+            "yama_maliyeti": st.column_config.NumberColumn("Yama zorluğu (1–5)", min_value=1, max_value=5,
+                                                           step=1, default=3),
         },
     )
     c1, c2, _ = st.columns([1, 1, 3])
@@ -781,20 +885,20 @@ elif sayfa == "Varlık envanteri":
         st.session_state.envanter = K.envanteri_temizle(pd.DataFrame(duzen))
         st.session_state.env_surum += 1
         st.rerun()
-    if c2.button("Varsayılan kuruma dön"):
+    if c2.button("Örnek kuruma dön"):
         st.session_state.envanter = K.VARSAYILAN_ENVANTER.copy()
         st.session_state.env_surum += 1
         st.rerun()
 
-    st.subheader(f"{ay_etiketi(ay)} için varlık başına iş öğesi")
+    st.subheader(f"{ay_etiketi(ay)}: her sistemde kaç iş var?")
     ozet = IO_AY.groupby("varlik").agg(is_ogesi=("cve_id", "size"),
                                        hemen=("karar", lambda s: (s == "Hemen yamala").sum()),
                                        bu_hafta=("karar", lambda s: (s == "Bu hafta").sum()))
-    ozet.columns = ["İş öğesi", "Hemen yamala", "Bu hafta"]
-    ozet = ozet.sort_values("İş öğesi", ascending=False).rename_axis("Varlık").reset_index()
+    ozet.columns = ["Toplam iş", "Hemen yamala", "Bu hafta"]
+    ozet = ozet.sort_values("Toplam iş", ascending=False).rename_axis("Sistem").reset_index()
     st.dataframe(tr_tablo(ozet), hide_index=True, **GENIS, height=tablo_yuksekligi(len(ozet)))
 
-    st.subheader("Üretici adı bul")
+    st.subheader("Üretici adını bul")
     q = st.text_input("Üretici ara (ör. 'fort', 'apache')", "")
     if q.strip():
         say = (cve[cve.anlik_goruntu == ay].satici.dropna().str.split(";").explode().value_counts())
@@ -807,7 +911,12 @@ elif sayfa == "Varlık envanteri":
 
 # ----------------------------------------------------------------------
 elif sayfa == "AHP ağırlıkları":
-    st.title("AHP ile ölçüt ağırlıkları")
+    st.title("Ölçüt ağırlıkları (AHP)")
+    st.info("**Bu sayfa ne gösteriyor?** Öncelik puanı beş etkenden oluşur: saldırı riski, hasar büyüklüğü, "
+            "sistemin önemi, internete açıklık ve yama zorluğu. Hangisinin ne kadar ağır basacağını, etkenleri "
+            "ikişer ikişer karşılaştırarak belirleriz (ör. \"saldırı riski, sistemin öneminden 2 kat önemli\"). "
+            "Bu yönteme **AHP** denir; tutarlılık oranı (CR) 0,1'in altındaysa karşılaştırmalar birbiriyle çelişmiyor "
+            "demektir. Burada yaptığınız değişiklik bütün kararları etkiler.")
     st.markdown("Her ölçüt çiftini Saaty ölçeğiyle karşılaştırın (1: eşit önemli, 3: biraz, 5: belirgin, "
                 "7: çok, 9: kesinlikle daha önemli). Ağırlıklar özvektör yöntemiyle hesaplanır.")
     st.caption("Kaydırıcıyı **sola** çekmek soldaki ölçütü, **sağa** çekmek sağdaki ölçütü daha önemli yapar. "
@@ -816,7 +925,7 @@ elif sayfa == "AHP ağırlıkları":
     def yargi_kaydiricilari(onek: str):
         for i, j in PAIRS:
             st.select_slider(
-                f"{K.KRITERLER[i]}  ↔  {K.KRITERLER[j]}",
+                f"{SADE_KRITER[i]}  ↔  {SADE_KRITER[j]}",
                 options=OLCEK,
                 value=st.session_state[f"{onek}_{i}_{j}"],
                 key=f"_{onek}_{i}_{j}",
@@ -853,7 +962,7 @@ elif sayfa == "AHP ağırlıkları":
                     yargi_kaydiricilari(f"u{u}")
     with sag:
         st.subheader("Grup ağırlıkları" if grup else "Ağırlıklar")
-        cubuk_grafik(pd.Series(W, index=[f"{k} {a}" for k, a in zip(K.KISA, K.KRITERLER)]),
+        cubuk_grafik(pd.Series(W, index=[f"{k} {a}" for k, a in zip(K.KISA, SADE_KRITER)]),
                      "#E8A33D", "Ağırlık", ".3f", 230)
         c = st.columns(3)
         c[0].metric("λmax", f"{LMAX:.3f}".replace(".", ","))
@@ -897,8 +1006,11 @@ elif sayfa == "AHP ağırlıkları":
 # ----------------------------------------------------------------------
 elif sayfa == "Duyarlılık analizi":
     st.title("Duyarlılık analizi")
+    st.info("**Bu sayfa ne gösteriyor?** Etkenlerin ağırlıklarını biraz değiştirsek sonuçlar alt üst olur mu? "
+            "Her ağırlık tek tek %20 ve %50 artırılıp azaltılır; sıralamanın ne kadar benzer kaldığı (ρ, 1'e yakınsa "
+            "neredeyse aynı) ve kaç işin kararının değiştiği ölçülür. Değişim küçükse sistem sağlamdır.")
     st.markdown(f"{ay_etiketi(ay)} iş öğeleri üzerinde her ölçütün ağırlığı tek tek değiştirilir, diğerleri yeniden "
-                "normalize edilir. Sıralama uyumu Spearman ρ ile, karar kararlılığı kararı değişen iş öğesi oranıyla ölçülür.")
+                "normalize edilir. Sıralama uyumu Spearman ρ ile, karar kararlılığı kararı değişen iş oranıyla ölçülür.")
     d = K.duyarlilik(IO_AY, W, KAP)
     ozet = d.groupby("Ölçüt", sort=False).agg(**{"En düşük ρ": ("Spearman ρ", "min"),
                                                  "En yüksek karar değişimi %": ("Kararı değişen %", "max")})
@@ -906,7 +1018,7 @@ elif sayfa == "Duyarlılık analizi":
     c1.metric("En kötü durumda Spearman ρ", f"{ozet['En düşük ρ'].min():.3f}".replace(".", ","))
     c2.metric("En kötü durumda kararı değişen", yuzde(ozet["En yüksek karar değişimi %"].max(), 2))
     st.caption("Ölçüt başına, ağırlık değişimleri içinde en çok kararı değiştiren durum:")
-    cubuk_grafik(ozet["En yüksek karar değişimi %"], "#6B9BD1", "Kararı değişen iş öğesi (%)", ".2f", 230)
+    cubuk_grafik(ozet["En yüksek karar değişimi %"], "#6B9BD1", "Kararı değişen iş (%)", ".2f", 230)
     tablo = d.assign(**{"Ağırlık değişimi": d["Ağırlık değişimi"].map(
         lambda x: ("+" if x > 0 else "−") + f"%{abs(x) * 100:.0f}")})
     st.dataframe(tr_tablo(tablo, {"Spearman ρ": 3, "Kararı değişen %": 2}), hide_index=True, **GENIS)
@@ -924,7 +1036,7 @@ elif sayfa == "Duyarlılık analizi":
     k2 = K.karar_ver(s2, KAP)
     degisen = IO_AY.assign(yeni_karar=k2)[IO_AY.karar.to_numpy() != k2]
     st.write("Yeni ağırlıklar: " + " · ".join(f"{a} {ondalik(b)}" for a, b in zip(K.KISA, w2)))
-    st.write(f"Kararı değişen iş öğesi: **{tam(len(degisen))}** ({yuzde(100 * len(degisen) / len(IO_AY), 2)}) · "
+    st.write(f"Kararı değişen iş: **{tam(len(degisen))}** ({yuzde(100 * len(degisen) / len(IO_AY), 2)}) · "
              f"Spearman ρ = {ondalik(K.spearman(K.saw(M, W), s2))}")
     if len(degisen):
         st.caption("Kararı değişen iş öğeleri: satır mevcut karar, sütun yeni karar.")
@@ -937,6 +1049,11 @@ elif sayfa == "Duyarlılık analizi":
 # ----------------------------------------------------------------------
 elif sayfa == "Yöntem karşılaştırması":
     st.title("Yöntem karşılaştırması (test dönemi, 8 ay)")
+    st.info("**Bu sayfa ne gösteriyor?** Sistemin gerçekten işe yarayıp yaramadığını geçmiş veriyle sınarız: her "
+            "ay işlerin yalnızca küçük bir kısmını (ör. %5) yapsaydık, sonradan gerçek saldırılarda kullanılan "
+            "açıkların ne kadarını önceden kapatmış olurduk? Önerilen yöntem, yalnızca CVSS'e (açığın ciddiyeti) "
+            "ya da EPSS'e (genel saldırı tahmini) bakmaktan daha fazlasını yakalıyor; özellikle önemli ve internete "
+            "açık sistemlerde (bağlam ağırlıklı kapsama).")
     st.markdown("Her ay iş öğelerinin belirli bir yüzdesi yamalanırsa, sonraki 30 günde istismar edilenlerin ne "
                 "kadarı önceden yakalanır? **Bağlam ağırlıklı kapsama**, yakalanan istismarları varlığın "
                 "kritiklik × erişilebilirlik değeriyle ağırlıklandırır.")
@@ -945,7 +1062,7 @@ elif sayfa == "Yöntem karşılaştırması":
     if pos.empty:
         st.info("Bu envanterle eşleşen istismar yok.")
         st.stop()
-    efor = st.slider("Efor: her ay yamalanan iş öğesi oranı (%)", 0.5, 20.0, 5.0, step=0.5)
+    efor = st.slider("Efor: her ay yamalanan iş oranı (%)", 0.5, 20.0, 5.0, step=0.5)
     satir = []
     for ad, kol in K.STRATEJILER.items():
         k = K.kapsama_egrisi(stv, kol, [efor / 100]).iloc[0]
@@ -1002,11 +1119,36 @@ elif sayfa == "Yöntem karşılaştırması":
 
 # ----------------------------------------------------------------------
 else:
-    st.title("Hakkında")
+    st.title("Proje hakkında")
     st.markdown("""
 **Yazılım Zafiyetlerinde Bağlam Duyarlı Yama Önceliklendirme için Karar Destek Sistemi**
 
 Ahmet Balcı, Doç. Dr. Cemal Aktürk · Gaziantep İslam Bilim ve Teknoloji Üniversitesi
+
+### Projenin amacı (kısaca)
+
+Her ay binlerce yeni güvenlik açığı yayımlanıyor; kurumlar ise ayda açıklarının ancak %15 kadarını kapatabiliyor.
+Hangisinden başlanacağına genellikle yalnızca açığın teknik ciddiyetine (CVSS) bakılarak karar veriliyor. Oysa
+saldırganlar açıkların çok küçük bir kısmını kullanıyor ve aynı açık, internete açık kritik bir sunucuda çok daha
+tehlikeli. Bu sistem iki soruyu birlikte cevaplar: **Bu açık saldırıda kullanılacak mı?** (yapay zekâ tahmini) ve
+**Bizim için ne kadar önemli?** (sistemin önemi, internete açıklığı, yama zorluğu). Sonuç, ekibin kapasitesine göre
+sıralanmış bir yapılacaklar listesidir.
+
+### Terimler: arayüzdeki adı ve bildirideki karşılığı
+
+| Arayüzde | Bildiride / akademik adı |
+|---|---|
+| Sistem | Varlık |
+| Yapılacak iş | İş öğesi (CVE × varlık) |
+| Saldırı riski | İstismar olasılığı (C1), modelin ay içindeki yüzdelik sırası |
+| Hasar büyüklüğü | Teknik etki, CVSS etki alt skoru (C2) |
+| Sistemin önemi | Varlık kritikliği (C3) |
+| İnternete açıklık | Ağ erişilebilirliği (C4) |
+| Yama zorluğu | Yama maliyeti (C5, maliyet ölçütü) |
+| Öncelik puanı | KDS puanı: AHP ağırlıklı SAW puanı |
+| Hemen yamala / Bu hafta / Planlı bakım / Kabul et ve izle | SSVC: Immediate / Out-of-Band / Scheduled / Defer |
+| Ay | Aylık anlık görüntü (her ayın 1'i) |
+| Sonradan saldırıda kullanıldı | Etiket: 30 gün içinde CISA KEV'e eklendi |
 
 **Veri kaynakları**
 - **NVD (API 2.0):** CVSS v3.1 vektörü ve alt skorlar, CWE, üretici (CPE)

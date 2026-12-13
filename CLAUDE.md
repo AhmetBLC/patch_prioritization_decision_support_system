@@ -8,6 +8,7 @@ Bu dosya, bu klasörde çalışacak Claude'a projenin bağlamını verir. Önce 
 - Bu proje **Karar Destek Sistemleri** dersinin projesi. Bildirisi yazıldı, ICPAR 2026'da kabul edildi ve sunuldu. Geriye ders için çalışan bir **prototip** (Streamlit uygulaması) kaldı. Teslime yaklaşık bir ay var (Aralık 2026 başı itibarıyla).
 - **Her zaman Türkçe yaz.** Kod içindeki değişken adları ve arayüz metinleri de Türkçe.
 - Kullanıcı karmaşık anlatımı sevmiyor: **adım adım, kısa ve sade** anlat. Ne yapması gerektiğini numaralı adımlarla söyle.
+- **Arayüz sade dille yazılır** (kullanıcı teorik dili anlaşılmaz buldu). Arayüzde: sistem (varlık), yapılacak iş (iş öğesi), saldırı riski (istismar olasılığı yüzdeliği), hasar büyüklüğü, sistemin önemi, internete açıklık, yama zorluğu, öncelik puanı (KDS puanı). Akademik karşılıklar yalnızca "Proje hakkında" sayfasındaki sözlükte ve "Yöntem ve doğrulama" grubunda. Kenar çubuğu iki grup: Kullanım (Ana sayfa, Yapılacaklar listesi, Bir açığı incele, Tarama dosyası yükle, Sistemlerim) ve Yöntem ve doğrulama. Koddaki iç sayfa adları eskisi gibi ("Genel bakış", "Varlık envanteri"…); menüdeki adlar `KULLANIM` / `YONTEM` sözlüklerinde. Görsel tasarım Antigravity ile yapılacak: `tasarim/antigravity_brifi.md`.
 - Arayüzde sayılar Türk biçiminde gösterilir: ondalık virgül (0,875), binlik nokta (56.560), yüzde işareti önde (%36,0). `app.py` içindeki `tam()`, `ondalik()`, `yuzde()` yardımcılarını kullan.
 
 ## Proje ne yapıyor?
@@ -39,7 +40,7 @@ Kurumun önünde binlerce açık (CVE) varken hangisinin önce yamalanacağına 
 ```
 app.py                      Streamlit arayüzü (11 sayfa, kenar çubuğundan seçilir)
 kds/karar.py                Envanter, AHP, iş öğeleri, SAW/TOPSIS, karar, duyarlılık, kapsama
-kds/rapor.py                Aylık karar raporu: Excel (openpyxl) ve PDF (fpdf2); Genel bakış sayfasından indirilir
+kds/rapor.py                Aylık karar raporu: Excel (openpyxl) ve PDF (fpdf2); Ana sayfadan indirilir
 kds/tarama.py               Tarama dosyası (Nessus/OpenVAS CSV, düz CVE listesi) okuma ve karara bağlama
 kds/canli.py                Canlı veri: seçilen gün için NVD + EPSS + KEV indirip anlık görüntü üretir
 ornek_cikti/                Şubat 2025 için örnek Excel ve PDF raporu
@@ -63,6 +64,8 @@ bildiri/turkce/             Türkçe bildiri (Zotero atıflı .docx) ve kaynakç
 bildiri/icpar_ingilizce/    ICPAR şablonunda İngilizce tam metin, özet, şablonlar, telif formu
 bildiri/kaynaklar_pdf/      Temel kaynakların PDF'leri
 sunum/konusma_metni.md      ICPAR sunumunun slayt başlıkları ve konuşma metni
+sunum/demo_akisi.md         5 dakikalık demo sırası ve hazır cevaplar
+tasarim/antigravity_brifi.md  Görsel tasarım için Antigravity'ye verilecek brif
 ```
 
 `arastirma/` içindeki notebook'lar `veri_v2/` ve `model_sonuclari/` klasörlerini **çalıştıkları klasörde** arar. Bu yüzden `arastirma/` içinden çalıştırılmalı. Colab dışında dosya yükleme adımı atlanır.

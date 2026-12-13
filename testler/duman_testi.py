@@ -24,6 +24,7 @@ for sayfa, grup in CALISMALAR:
         sys.modules["streamlit"] = st
     st.SAYFA = sayfa
     st.session_state["ahp_grup"] = grup
+    st.session_state["sayfa"] = sayfa
     st.LOG.clear()
     t = time.time()
     try:

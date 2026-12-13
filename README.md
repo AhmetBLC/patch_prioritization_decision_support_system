@@ -25,19 +25,29 @@ birkaç saniye beklenir; sonrası hızlıdır.
 
 ## Sayfalar
 
+Kenar çubuğunda sayfalar iki gruptadır. Arayüz sade bir dille yazılmıştır; bildirideki akademik terimlerle
+eşleşmesi **Proje hakkında** sayfasındaki sözlükte verilir.
+
+**Kullanım**
+
 | Sayfa | Ne yapar |
 |---|---|
-| Genel bakış | Seçilen ayın özeti, karar dağılımı, en acil 15 iş öğesi, geriye dönük doğrulama; **Excel ve PDF rapor indirme** |
-| Karar listesi | Ayın tüm iş öğeleri; karar, varlık ve CVE'ye göre filtre; CSV indirme |
-| Açık detayı | Bir kararın neden verildiği: puanın ölçütlere göre ayrışması |
-| Yeni açık değerlendir | CVSS vektörü, EPSS, CWE ve üretici girilen yeni bir açığa karar verir |
-| Tarama dosyası yükle | **Nessus / OpenVAS CSV'si ya da CVE listesi** yüklenir; makineler varlıklara atanır, her açık karara bağlanır; sonuç CSV / Excel indirilir |
-| Canlı veri | Seçilen gün için **NVD, EPSS ve CISA KEV** internetten çekilir, o günün açıkları aynı yöntemle karara bağlanır (gösterim amaçlı, aşağıdaki nota bakın) |
-| Varlık envanteri | Varlıkları, üreticilerini ve kritiklik / erişilebilirlik / yama maliyeti değerlerini düzenleme |
-| AHP ağırlıkları | İkili karşılaştırmalar, ağırlıklar, λmax, CI ve CR; isteğe bağlı **çok uzmanlı (grup) AHP** |
-| Duyarlılık analizi | Ağırlıklar ±%20 / ±%50 değişince sıralama ve kararlar ne kadar değişiyor |
+| Ana sayfa | Projenin amacı, 3 adımlık şema, seçilen ayın karar özeti, en acil 10 iş; **PDF ve Excel rapor indirme**, geriye dönük doğrulama |
+| Yapılacaklar listesi | Ayın bütün işleri; karar, sistem ve CVE'ye göre filtre; "neden öne çıktı?" açıklaması; CSV indirme |
+| Bir açığı incele | Bir kararın neden verildiği: puanın etkenlere göre ayrışması |
+| Tarama dosyası yükle | **Nessus / OpenVAS CSV'si ya da CVE listesi** yüklenir; makineler sistemlere atanır, her açık karara bağlanır; sonuç CSV / Excel indirilir |
+| Sistemlerim | Kurumun sistemleri, kullandıkları üreticiler ve önem / internete açıklık / yama zorluğu değerleri (varlık envanteri) |
+
+**Yöntem ve doğrulama**
+
+| Sayfa | Ne yapar |
+|---|---|
 | Yöntem karşılaştırması | CVSS, EPSS, bağlamsız ML, ML + AHP-TOPSIS ve önerilen yöntemin kapsama karşılaştırması |
-| Hakkında | Yöntem, veri kaynakları ve bildiri bilgisi |
+| Ölçüt ağırlıkları (AHP) | İkili karşılaştırmalar, ağırlıklar, λmax, CI ve CR; isteğe bağlı **çok uzmanlı (grup) AHP** |
+| Duyarlılık analizi | Ağırlıklar ±%20 / ±%50 değişince sıralama ve kararlar ne kadar değişiyor |
+| Elle açık gir (CVSS) | CVSS vektörü, EPSS, CWE ve üretici girilen yeni bir açığa karar verir |
+| Güncel veri (internetten) | Seçilen gün için **NVD, EPSS ve CISA KEV** internetten çekilir, o günün açıkları aynı yöntemle karara bağlanır (gösterim amaçlı, aşağıdaki nota bakın) |
+| Proje hakkında | Projenin amacı, yöntem, veri kaynakları, terim sözlüğü |
 
 Kenar çubuğundan değerlendirilen ay ve aylık yama kapasitesi (%1 / %4 / %10) değiştirilebilir.
 
@@ -52,7 +62,7 @@ Bunların hepsi isteğe bağlıdır; varsayılan ayarlarla sonuçlar bildirideki
 - **Tarama dosyası:** Dosyadaki bir CVE × varlık çifti ayın iş öğeleri arasında varsa onun puanı ve kararı
   aynen kullanılır; yoksa aynı AHP-SAW puanıyla ayın sıralamasına yerleştirilir. O tarihte KEV'de olan
   açıklar kural gereği doğrudan "Hemen yamala" alır. Örnek dosyalar `ornek_tarama/` klasöründedir.
-- **Canlı veri:** Şubat 2025'ten önce yayımlanan açıklar uygulamanın verisinden, sonrakiler NVD'den gelir.
+- **Güncel veri (canlı):** Şubat 2025'ten önce yayımlanan açıklar uygulamanın verisinden, sonrakiler NVD'den gelir.
   İlk çekim API anahtarı olmadan 10–15 dakika sürer; sonraki çekimlerde yalnızca yeni kayıtlar iner.
   Ücretsiz NVD API anahtarıyla çok daha hızlıdır. Çekilen günler `veri/canli/` klasöründe saklanır
   (git'e girmez) ve internet olmadan da yeniden gösterilebilir.
@@ -75,6 +85,7 @@ testler/                   Duman testi (Streamlit olmadan) ve bildiri sayıları
 arastirma/                 Bildirinin veri toplama, model eğitimi ve karar katmanı notebook'ları
 bildiri/                   Türkçe bildiri ve ICPAR İngilizce tam metin / özet
 sunum/                     ICPAR sunumunun konuşma metni ve demo akışı
+tasarim/                   Görsel tasarım için brif (Antigravity)
 CLAUDE.md                  Claude Code için proje bağlamı
 ```
 
@@ -95,6 +106,6 @@ python testler/duman_testi.py .  # bütün sayfaları Streamlit olmadan çalış
   numpy ile çalıştırılır. Tahminleri orijinal modelle birebir aynıdır.
 - Varsayılan ayarlarla sonuçlar bildirideki tablolarla aynıdır (AHP CR = 0,004;
   VPN geçidindeki 8 istismarın 8'i "Hemen yamala").
-- Canlı veri sayfasının sonuçları **gösterim amaçlıdır**. Model EPSS v3 döneminde eğitildi; güncel EPSS
+- Güncel veri sayfasının sonuçları **gösterim amaçlıdır**. Model EPSS v3 döneminde eğitildi; güncel EPSS
   farklı bir model sürümüyle yayımlanıyor. Ayrıca NVD, yeni açıkların bir kısmına üretici (CPE) bilgisini
   geç ekliyor; bu açıklar envanterle eşleşmez.
